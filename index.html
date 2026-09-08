@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <!-- 嚴格禁止使用者手勢縮放，適配全螢幕 -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>🌿 3D 食物鏈生存大冒險 (動態搖桿防縮放版)</title>
+    <title>🌿 3D 食物鏈生存大冒險 (受傷半紅警示版)</title>
     <!-- Tailwind CSS & Three.js 3D 引擎 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -26,6 +26,45 @@
             background: #87ceeb;
         }
 
+        /* 全螢幕半紅受傷警示光暈層 (預設透明) */
+        #damage-overlay {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.15) 20%, rgba(220, 38, 38, 0.65) 100%);
+            pointer-events: none;
+            z-index: 45;
+            opacity: 0;
+            transition: opacity 0.1s ease-out;
+        }
+        #damage-overlay.active {
+            opacity: 1;
+        }
+
+        /* 受傷震動大字浮動警示 */
+        #damage-banner {
+            position: fixed;
+            top: 22%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            pointer-events: none;
+            z-index: 48;
+            opacity: 0;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #damage-banner.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+            animation: shake 0.35s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
+            20% { transform: translate(-55%, -48%) rotate(-2deg); }
+            40% { transform: translate(-45%, -52%) rotate(2deg); }
+            60% { transform: translate(-53%, -50%) rotate(-1deg); }
+            80% { transform: translate(-47%, -49%) rotate(1deg); }
+        }
+
         /* 全螢幕動態懸浮搖桿 (預設隱藏) */
         #dynamic-joystick {
             position: fixed;
@@ -42,7 +81,7 @@
         .joystick-base {
             width: 100%;
             height: 100%;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 70%);
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.15) 70%);
             border: 3px solid rgba(255, 255, 255, 0.85);
             border-radius: 50%;
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), inset 0 0 12px rgba(255, 255, 255, 0.6);
@@ -68,6 +107,15 @@
     <!-- 3D 渲染畫布容器 -->
     <div id="game-canvas" class="w-full h-screen"></div>
 
+    <!-- 🩸 半紅畫面受傷光暈層 -->
+    <div id="damage-overlay"></div>
+
+    <!-- ⚠️ 受傷浮動警示文字 -->
+    <div id="damage-banner" class="bg-rose-600/95 border-4 border-yellow-300 text-white px-6 py-3 rounded-3xl shadow-2xl flex items-center gap-3">
+        <span class="text-3xl animate-bounce">🩸</span>
+        <span class="text-xl md:text-2xl font-black text-yellow-200">受到天敵攻擊！生命 -1！快逃！</span>
+    </div>
+
     <!-- 遊戲 HUD (頂部資訊欄) -->
     <div class="absolute top-3 left-0 right-0 px-4 flex justify-between items-start pointer-events-none z-30 max-w-5xl mx-auto">
         <!-- 玩家角色與任務提示卡 -->
@@ -90,7 +138,7 @@
             <div class="bg-white/90 backdrop-blur-md px-4 py-1 rounded-full border-2 border-slate-300 font-bold text-lg text-slate-800 shadow">
                 得分: <span id="score" class="text-emerald-600 text-2xl font-black">0</span>
             </div>
-            <div id="hearts" class="text-2xl drop-shadow">❤️❤️❤️</div>
+            <div id="hearts" class="text-2xl drop-shadow transition-all duration-300">❤️❤️❤️</div>
         </div>
     </div>
 
@@ -123,7 +171,7 @@
         </div>
     </div>
 
-    <!-- 遊戲邏輯、防縮放與 3D 渲染引擎 -->
+    <!-- 遊戲邏輯與渲染引擎 -->
     <script>
         /* ================= 1. 嚴格防縮放與手勢攔截 ================= */
         document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
@@ -152,12 +200,12 @@
                 osc.stop(audioCtx.currentTime + 0.08);
             } else if (type === 'hit') {
                 osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(160, audioCtx.currentTime);
-                osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.2);
-                gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
                 osc.start();
-                osc.stop(audioCtx.currentTime + 0.2);
+                osc.stop(audioCtx.currentTime + 0.25);
             } else if (type === 'win') {
                 osc.type = 'triangle';
                 osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
@@ -213,7 +261,14 @@
         let keys = { w: false, a: false, s: false, d: false };
         let joystickVector = { x: 0, y: 0 };
 
+        // 受傷無敵時間與警示控制
+        let isInvincible = false;
+        let invincibleTimer = 0;
+        let cameraShakeIntensity = 0;
+
         const MAP_SIZE = 60;
+        const damageOverlay = document.getElementById('damage-overlay');
+        const damageBanner = document.getElementById('damage-banner');
 
         function init3D() {
             const container = document.getElementById('game-canvas');
@@ -230,7 +285,7 @@
             renderer.shadowMap.enabled = true;
             container.appendChild(renderer.domElement);
 
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
             scene.add(ambientLight);
 
             const sunLight = new THREE.DirectionalLight(0xfffaed, 0.85);
@@ -238,7 +293,7 @@
             sunLight.castShadow = true;
             scene.add(sunLight);
 
-            // 地面
+            // 草地地面
             const groundGeo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE);
             const groundMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
             const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -285,13 +340,13 @@
             else if (type === 'grass') { color = 0x22c55e; size = 0.6; }
 
             const bodyGeo = (type === 'grass') ? new THREE.DodecahedronGeometry(size) : new THREE.SphereGeometry(size, 8, 8);
-            const bodyMat = new THREE.MeshLambertMaterial({ color: color });
+            const bodyMat = new THREE.MeshLambertMaterial({ color: color, transparent: true, opacity: 1 });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
             body.position.y = size;
             body.castShadow = true;
             group.add(body);
 
-            // Emoji Sprite
+            // Emoji Sprite 懸浮頭像
             const canvas = document.createElement('canvas');
             canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
@@ -305,7 +360,7 @@
             ctx.fillText(emoji, 64, 64);
 
             const texture = new THREE.CanvasTexture(canvas);
-            const spriteMat = new THREE.SpriteMaterial({ map: texture });
+            const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
             const sprite = new THREE.Sprite(spriteMat);
             sprite.position.y = size * 2 + 0.8;
             sprite.scale.set(1.8, 1.8, 1);
@@ -323,19 +378,17 @@
             return group;
         }
 
-        /* ================= 5. 全螢幕動態懸浮搖桿核心邏輯 ================= */
+        /* ================= 5. 全螢幕動態懸浮搖桿 ================= */
         function setupDynamicFloatingJoystick() {
             const joy = document.getElementById('dynamic-joystick');
             const knob = document.getElementById('joystick-knob');
-            const maxRadius = 45; // 搖桿最大半徑
+            const maxRadius = 45;
 
             let activePointerId = null;
             let startX = 0, startY = 0;
 
-            // 點擊螢幕任何位置原地生成搖桿
             window.addEventListener('pointerdown', (e) => {
                 if (!isPlaying) return;
-                // 若點擊到 UI 或彈窗則不啟動搖桿
                 if (e.target.closest('#game-modal') || e.target.closest('button')) return;
 
                 if (activePointerId === null) {
@@ -352,7 +405,6 @@
                 }
             }, { passive: false });
 
-            // 拖曳控制
             window.addEventListener('pointermove', (e) => {
                 if (!isPlaying || e.pointerId !== activePointerId) return;
 
@@ -367,12 +419,10 @@
 
                 knob.style.transform = `translate(${kx}px, ${ky}px)`;
 
-                // 傳遞正規化向量 (-1 ~ 1)
                 joystickVector.x = kx / maxRadius;
                 joystickVector.y = ky / maxRadius;
             }, { passive: false });
 
-            // 放開後完全隱藏
             const hideJoystick = (e) => {
                 if (e.pointerId === activePointerId) {
                     activePointerId = null;
@@ -424,9 +474,15 @@
             score = 0;
             timeLeft = 60;
             lives = (playerRoleKey === 'tiger') ? 1 : 3;
+            isInvincible = false;
+            invincibleTimer = 0;
+
             updateLivesDisplay();
             document.getElementById('score').innerText = score;
             document.getElementById('timer').innerText = timeLeft;
+
+            damageOverlay.classList.remove('active');
+            damageBanner.classList.remove('show');
 
             document.getElementById('game-modal').classList.add('hidden');
             isPlaying = true;
@@ -456,13 +512,38 @@
             }
         }
 
+        /* ================= 6. 觸發受傷半紅畫面與警示 ================= */
+        function triggerDamageAlert() {
+            playSound('hit');
+
+            // 1. 半紅畫面覆蓋層快速閃現
+            damageOverlay.classList.add('active');
+            setTimeout(() => {
+                damageOverlay.classList.remove('active');
+            }, 450);
+
+            // 2. 受傷大字震動跳出
+            damageBanner.classList.add('show');
+            setTimeout(() => {
+                damageBanner.classList.remove('show');
+            }, 1200);
+
+            // 3. 鏡頭震動強烈度
+            cameraShakeIntensity = 0.6;
+
+            // 4. 啟動 1.5 秒無敵時間（防止瞬間連續暴斃）
+            isInvincible = true;
+            invincibleTimer = 90; // 約 90 幀 (~1.5 秒)
+        }
+
         function endGame(isTimeout) {
             isPlaying = false;
             clearInterval(timerInterval);
 
-            // 確保搖桿完全隱藏
             document.getElementById('dynamic-joystick').style.display = 'none';
             joystickVector = { x: 0, y: 0 };
+            damageOverlay.classList.remove('active');
+            damageBanner.classList.remove('show');
 
             const modal = document.getElementById('game-modal');
             const title = document.getElementById('modal-title');
@@ -498,6 +579,7 @@
             requestAnimationFrame(animate);
 
             if (isPlaying && player) {
+                // 1. 玩家移動計算
                 let moveX = 0, moveZ = 0;
                 if (keys.w) moveZ -= 1;
                 if (keys.s) moveZ += 1;
@@ -519,11 +601,33 @@
                 player.position.x = Math.max(-limit, Math.min(limit, player.position.x));
                 player.position.z = Math.max(-limit, Math.min(limit, player.position.z));
 
-                camera.position.x += (player.position.x - camera.position.x) * 0.08;
-                camera.position.z += (player.position.z + 18 - camera.position.z) * 0.08;
+                // 2. 無敵時間閃爍處理
+                if (isInvincible) {
+                    invincibleTimer--;
+                    // 每隔幾幀切換透明度產生閃爍感
+                    player.visible = (Math.floor(invincibleTimer / 6) % 2 === 0);
+                    if (invincibleTimer <= 0) {
+                        isInvincible = false;
+                        player.visible = true;
+                    }
+                } else {
+                    player.visible = true;
+                }
+
+                // 3. 鏡頭跟隨與受傷震動
+                let shakeX = 0, shakeZ = 0;
+                if (cameraShakeIntensity > 0) {
+                    shakeX = (Math.random() - 0.5) * cameraShakeIntensity;
+                    shakeZ = (Math.random() - 0.5) * cameraShakeIntensity;
+                    cameraShakeIntensity *= 0.88; // 快速衰減
+                    if (cameraShakeIntensity < 0.01) cameraShakeIntensity = 0;
+                }
+
+                camera.position.x += (player.position.x + shakeX - camera.position.x) * 0.08;
+                camera.position.z += (player.position.z + 18 + shakeZ - camera.position.z) * 0.08;
                 camera.lookAt(player.position.x, 0, player.position.z);
 
-                // AI 行為與碰撞
+                // 4. AI 行為與碰撞判定
                 for (let i = entities.length - 1; i >= 0; i--) {
                     const ent = entities[i];
                     const distToPlayer = player.position.distanceTo(ent.position);
@@ -536,6 +640,7 @@
                             ent.userData.changeTimer = 60 + Math.random() * 60;
                         }
 
+                        // 天敵靠近時主動追擊
                         if (playerRole.predators.includes(ent.userData.type) && distToPlayer < 12) {
                             ent.userData.vx = (player.position.x - ent.position.x) * 0.015;
                             ent.userData.vz = (player.position.z - ent.position.z) * 0.015;
@@ -547,7 +652,9 @@
                         ent.position.z = Math.max(-limit, Math.min(limit, ent.position.z));
                     }
 
+                    // 碰撞檢測
                     if (distToPlayer < 1.8) {
+                        // 捕食獵物
                         if (playerRole.prey.includes(ent.userData.type)) {
                             playSound('eat');
                             if (ent.userData.type === 'grass') score += 10;
@@ -558,13 +665,16 @@
                             scene.remove(ent);
                             entities.splice(i, 1);
                             spawnEntityRandom(ent.userData.type);
-                        } else if (playerRole.predators.includes(ent.userData.type)) {
-                            playSound('hit');
+                        } 
+                        // 被天敵攻擊（若不在無敵時間內）
+                        else if (playerRole.predators.includes(ent.userData.type) && !isInvincible) {
                             lives--;
                             updateLivesDisplay();
+                            triggerDamageAlert();
 
-                            player.position.x += (player.position.x - ent.position.x) * 3;
-                            player.position.z += (player.position.z - ent.position.z) * 3;
+                            // 彈開玩家
+                            player.position.x += (player.position.x - ent.position.x) * 3.5;
+                            player.position.z += (player.position.z - ent.position.z) * 3.5;
 
                             if (lives <= 0) {
                                 endGame(false);
