@@ -2,43 +2,64 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>🌿 3D 食物鏈生存大冒險 (四年級科學)</title>
+    <!-- 嚴格禁止使用者手勢縮放，適配全螢幕 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>🌿 3D 食物鏈生存大冒險 (動態搖桿防縮放版)</title>
     <!-- Tailwind CSS & Three.js 3D 引擎 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500;700&display=swap" rel="stylesheet">
     <style>
-        body {
-            font-family: 'Kiwi Maru', 'Microsoft JhengHei', sans-serif;
+        /* 徹底停用所有瀏覽器原生手勢與縮放行為 */
+        html, body {
             margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
             overflow: hidden;
             touch-action: none;
+            overscroll-behavior: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            font-family: 'Kiwi Maru', 'Microsoft JhengHei', sans-serif;
             background: #87ceeb;
         }
-        #joystick-zone {
-            position: absolute;
-            bottom: 30px;
-            left: 30px;
+
+        /* 全螢幕動態懸浮搖桿 (預設隱藏) */
+        #dynamic-joystick {
+            position: fixed;
+            top: 0;
+            left: 0;
             width: 120px;
             height: 120px;
-            background: rgba(255, 255, 255, 0.25);
-            border: 3px solid rgba(255, 255, 255, 0.6);
-            border-radius: 50%;
-            display: none;
-            touch-action: none;
-            z-index: 40;
-        }
-        #joystick-knob {
-            position: absolute;
-            top: 35px;
-            left: 35px;
-            width: 50px;
-            height: 50px;
-            background: rgba(255, 255, 255, 0.85);
-            border-radius: 50%;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            margin-top: -60px;
+            margin-left: -60px;
             pointer-events: none;
+            z-index: 50;
+            display: none;
+        }
+        .joystick-base {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 70%);
+            border: 3px solid rgba(255, 255, 255, 0.85);
+            border-radius: 50%;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), inset 0 0 12px rgba(255, 255, 255, 0.6);
+            position: relative;
+        }
+        .joystick-knob {
+            width: 52px;
+            height: 52px;
+            background: radial-gradient(circle, #ffffff 0%, #e2e8f0 100%);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+            border-radius: 50%;
+            position: absolute;
+            top: 34px;
+            left: 34px;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+            transform: translate(0px, 0px);
+            will-change: transform;
         }
     </style>
 </head>
@@ -73,9 +94,11 @@
         </div>
     </div>
 
-    <!-- 平板/手機虛擬搖桿 -->
-    <div id="joystick-zone">
-        <div id="joystick-knob"></div>
+    <!-- 全螢幕動態懸浮搖桿 DOM -->
+    <div id="dynamic-joystick">
+        <div class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
     </div>
 
     <!-- 遊戲開始 / 結束結算彈窗 (Modal) -->
@@ -96,13 +119,22 @@
             <button id="start-btn" onclick="startGame()" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-2xl py-4 rounded-2xl shadow-xl transition-all">
                 🚀 開始生存挑戰！
             </button>
-            <p class="text-xs text-slate-400 font-bold mt-3">💻 電腦操作：WASD 或 方向鍵移動 ｜ 📱 平板操作：觸控左下角搖桿</p>
+            <p class="text-xs text-slate-400 font-bold mt-3">💻 電腦操作：WASD 或 方向鍵 ｜ 📱 觸控操作：點擊螢幕任意位置滑動</p>
         </div>
     </div>
 
-    <!-- 遊戲音效合成器 & 3D 邏輯 -->
+    <!-- 遊戲邏輯、防縮放與 3D 渲染引擎 -->
     <script>
-        /* ================= 簡易免載入 Web Audio 音效 ================= */
+        /* ================= 1. 嚴格防縮放與手勢攔截 ================= */
+        document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 1) e.preventDefault();
+        }, { passive: false });
+
+        /* ================= 2. 免載入 Web Audio 音效 ================= */
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playSound(type) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -113,15 +145,15 @@
 
             if (type === 'eat') {
                 osc.frequency.setValueAtTime(400, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+                osc.frequency.exponentialRampToValueAtTime(850, audioCtx.currentTime + 0.08);
                 gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
                 osc.start();
-                osc.stop(audioCtx.currentTime + 0.1);
+                osc.stop(audioCtx.currentTime + 0.08);
             } else if (type === 'hit') {
                 osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
-                osc.frequency.linearRampToValueAtTime(60, audioCtx.currentTime + 0.2);
+                osc.frequency.setValueAtTime(160, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(50, audioCtx.currentTime + 0.2);
                 gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
                 gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
                 osc.start();
@@ -138,14 +170,14 @@
             }
         }
 
-        /* ================= 食物鏈角色設定 ================= */
+        /* ================= 3. 食物鏈角色設定 ================= */
         const ROLES = {
             rabbit: {
                 name: "可愛小兔",
                 roleText: "草食性動物",
                 emoji: "🐰",
                 color: 0xffffff,
-                speed: 0.22,
+                speed: 0.23,
                 prey: ["grass"],
                 predators: ["fox", "tiger"],
                 mission: "🎯 吃 🌿 嫩草 (+10分) | ⚠️ 躲避 🦊 狐狸、🐅 老虎"
@@ -155,7 +187,7 @@
                 roleText: "肉食/雜食性動物",
                 emoji: "🦊",
                 color: 0xf97316,
-                speed: 0.20,
+                speed: 0.21,
                 prey: ["rabbit", "grass"],
                 predators: ["tiger"],
                 mission: "🎯 捕食 🐰 小兔 (+20分)、🌿 嫩草 (+5分) | ⚠️ 躲避 🐅 老虎"
@@ -165,14 +197,14 @@
                 roleText: "肉食性動物 (森林之王)",
                 emoji: "🐅",
                 color: 0xeab308,
-                speed: 0.19,
+                speed: 0.20,
                 prey: ["fox", "rabbit"],
                 predators: [],
                 mission: "🎯 捕食 🦊 狐狸 (+30分)、🐰 小兔 (+15分) | 👑 無天敵，盡情衝分！"
             }
         };
 
-        /* ================= 遊戲主變數 ================= */
+        /* ================= 4. 遊戲核心變數 ================= */
         let scene, camera, renderer;
         let player, playerRoleKey, playerRole;
         let entities = [];
@@ -181,33 +213,32 @@
         let keys = { w: false, a: false, s: false, d: false };
         let joystickVector = { x: 0, y: 0 };
 
-        const MAP_SIZE = 60; // 3D 地圖邊長
+        const MAP_SIZE = 60;
 
-        // 初始化 Three.js 3D 舞台
         function init3D() {
             const container = document.getElementById('game-canvas');
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xa7f3d0); // 柔和的草地綠背景
-            scene.fog = new THREE.Fog(0xa7f3d0, 30, 70);
+            scene.background = new THREE.Color(0xa7f3d0);
+            scene.fog = new THREE.Fog(0xa7f3d0, 30, 75);
 
             camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
             camera.position.set(0, 18, 22);
 
-            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
             renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
             renderer.shadowMap.enabled = true;
             container.appendChild(renderer.domElement);
 
-            // 環境光與陽光
             const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
             scene.add(ambientLight);
 
-            const sunLight = new THREE.DirectionalLight(0xfffaed, 0.8);
+            const sunLight = new THREE.DirectionalLight(0xfffaed, 0.85);
             sunLight.position.set(20, 40, 20);
             sunLight.castShadow = true;
             scene.add(sunLight);
 
-            // 地面 (草坪)
+            // 地面
             const groundGeo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE);
             const groundMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
             const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -215,16 +246,14 @@
             ground.receiveShadow = true;
             scene.add(ground);
 
-            // 地圖邊界樹木裝飾
             createBorders();
 
             window.addEventListener('resize', onWindowResize);
-            setupControls();
-            setupTouchJoystick();
+            setupKeyboardControls();
+            setupDynamicFloatingJoystick();
             animate();
         }
 
-        // 建立可愛邊界樹木
         function createBorders() {
             const treeGeo = new THREE.ConeGeometry(1, 2.5, 5);
             const trunkGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.8, 5);
@@ -246,7 +275,6 @@
             }
         }
 
-        // 建立 3D 卡通立體生物（搭配浮空 Emoji Sprite 呈現超可愛立體感）
         function create3DEntity(type, x, z) {
             const group = new THREE.Group();
 
@@ -256,7 +284,6 @@
             else if (type === 'tiger') { color = 0xeab308; size = 1.4; }
             else if (type === 'grass') { color = 0x22c55e; size = 0.6; }
 
-            // 實體身體
             const bodyGeo = (type === 'grass') ? new THREE.DodecahedronGeometry(size) : new THREE.SphereGeometry(size, 8, 8);
             const bodyMat = new THREE.MeshLambertMaterial({ color: color });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
@@ -264,7 +291,7 @@
             body.castShadow = true;
             group.add(body);
 
-            // 頭頂懸浮可愛 Emoji 標籤
+            // Emoji Sprite
             const canvas = document.createElement('canvas');
             canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
@@ -296,27 +323,99 @@
             return group;
         }
 
-        // 開始新一輪遊戲
+        /* ================= 5. 全螢幕動態懸浮搖桿核心邏輯 ================= */
+        function setupDynamicFloatingJoystick() {
+            const joy = document.getElementById('dynamic-joystick');
+            const knob = document.getElementById('joystick-knob');
+            const maxRadius = 45; // 搖桿最大半徑
+
+            let activePointerId = null;
+            let startX = 0, startY = 0;
+
+            // 點擊螢幕任何位置原地生成搖桿
+            window.addEventListener('pointerdown', (e) => {
+                if (!isPlaying) return;
+                // 若點擊到 UI 或彈窗則不啟動搖桿
+                if (e.target.closest('#game-modal') || e.target.closest('button')) return;
+
+                if (activePointerId === null) {
+                    activePointerId = e.pointerId;
+                    startX = e.clientX;
+                    startY = e.clientY;
+
+                    joy.style.left = `${startX}px`;
+                    joy.style.top = `${startY}px`;
+                    joy.style.display = 'block';
+
+                    knob.style.transform = `translate(0px, 0px)`;
+                    joystickVector = { x: 0, y: 0 };
+                }
+            }, { passive: false });
+
+            // 拖曳控制
+            window.addEventListener('pointermove', (e) => {
+                if (!isPlaying || e.pointerId !== activePointerId) return;
+
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                const dist = Math.hypot(dx, dy);
+                const angle = Math.atan2(dy, dx);
+
+                const clampedDist = Math.min(maxRadius, dist);
+                const kx = Math.cos(angle) * clampedDist;
+                const ky = Math.sin(angle) * clampedDist;
+
+                knob.style.transform = `translate(${kx}px, ${ky}px)`;
+
+                // 傳遞正規化向量 (-1 ~ 1)
+                joystickVector.x = kx / maxRadius;
+                joystickVector.y = ky / maxRadius;
+            }, { passive: false });
+
+            // 放開後完全隱藏
+            const hideJoystick = (e) => {
+                if (e.pointerId === activePointerId) {
+                    activePointerId = null;
+                    joy.style.display = 'none';
+                    knob.style.transform = `translate(0px, 0px)`;
+                    joystickVector = { x: 0, y: 0 };
+                }
+            };
+
+            window.addEventListener('pointerup', hideJoystick);
+            window.addEventListener('pointercancel', hideJoystick);
+        }
+
+        function setupKeyboardControls() {
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
+                if (e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
+                if (e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+            });
+        }
+
         function startGame() {
-            // 隨機抽選角色
             const roleKeys = Object.keys(ROLES);
             playerRoleKey = roleKeys[Math.floor(Math.random() * roleKeys.length)];
             playerRole = ROLES[playerRoleKey];
 
-            // 更新 HUD
             document.getElementById('player-avatar').innerText = playerRole.emoji;
             document.getElementById('player-role-title').innerText = `${playerRole.name} (${playerRole.roleText})`;
             document.getElementById('player-mission').innerText = playerRole.mission;
 
-            // 清理舊實體
             entities.forEach(e => scene.remove(e));
             entities = [];
             if (player) scene.remove(player);
 
-            // 建立玩家實體
             player = create3DEntity(playerRoleKey, 0, 0);
 
-            // 依生態金字塔生成環境生物 (大量生產者、適量草食、少數猛獸)
             for (let i = 0; i < 20; i++) spawnEntityRandom('grass');
             for (let i = 0; i < 8; i++) spawnEntityRandom('rabbit');
             for (let i = 0; i < 4; i++) spawnEntityRandom('fox');
@@ -324,7 +423,7 @@
 
             score = 0;
             timeLeft = 60;
-            lives = (playerRoleKey === 'tiger') ? 1 : 3; // 老虎無天敵只需一條命
+            lives = (playerRoleKey === 'tiger') ? 1 : 3;
             updateLivesDisplay();
             document.getElementById('score').innerText = score;
             document.getElementById('timer').innerText = timeLeft;
@@ -332,7 +431,6 @@
             document.getElementById('game-modal').classList.add('hidden');
             isPlaying = true;
 
-            // 60秒倒數計時器
             if (timerInterval) clearInterval(timerInterval);
             timerInterval = setInterval(() => {
                 timeLeft--;
@@ -352,16 +450,19 @@
 
         function updateLivesDisplay() {
             if (playerRoleKey === 'tiger') {
-                document.getElementById('hearts').innerText = "👑 頂級霸主";
+                document.getElementById('hearts').innerText = "👑 頂級肉食動物";
             } else {
                 document.getElementById('hearts').innerText = "❤️".repeat(lives);
             }
         }
 
-        // 結束遊戲
         function endGame(isTimeout) {
             isPlaying = false;
             clearInterval(timerInterval);
+
+            // 確保搖桿完全隱藏
+            document.getElementById('dynamic-joystick').style.display = 'none';
+            joystickVector = { x: 0, y: 0 };
 
             const modal = document.getElementById('game-modal');
             const title = document.getElementById('modal-title');
@@ -378,14 +479,14 @@
             if (lives <= 0) {
                 playSound('hit');
                 title.innerText = "💀 你被天敵吃掉了！";
-                roleName.innerText = "生存挑戰失敗";
-                roleDesc.innerText = `你在大自然中扮演【${playerRole.name}】，要特別提防天敵的捕食喔！`;
+                roleName.innerText = "生存挑戰結束";
+                roleDesc.innerText = `你在生態系中扮演【${playerRole.name}】，要隨時留意天敵的蹤跡喔！`;
                 emoji.innerText = "😵";
             } else {
                 playSound('win');
-                title.innerText = "🏆 恭喜成功生存 60 秒！";
-                roleName.innerText = `大自然優秀生存者：${playerRole.name}`;
-                roleDesc.innerText = `你完美運用了食物鏈智慧，順利維持了大自然能量平衡！`;
+                title.innerText = "🏆 成功生存 60 秒！";
+                roleName.innerText = `優秀生存者：${playerRole.name}`;
+                roleDesc.innerText = `你掌握了食物鏈的奧秘，順利存活並維持了能量傳遞！`;
                 emoji.innerText = "🎉";
             }
 
@@ -393,75 +494,10 @@
             modal.classList.remove('hidden');
         }
 
-        // 鍵盤控制
-        function setupControls() {
-            window.addEventListener('keydown', (e) => {
-                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
-                if (e.key === 's' || e.key === 'ArrowDown') keys.s = true;
-                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
-                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
-            });
-            window.addEventListener('keyup', (e) => {
-                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
-                if (e.key === 's' || e.key === 'ArrowDown') keys.s = false;
-                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
-                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
-            });
-        }
-
-        // 平板虛擬搖桿支援
-        function setupTouchJoystick() {
-            const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
-            if (!isTouch) return;
-
-            const zone = document.getElementById('joystick-zone');
-            const knob = document.getElementById('joystick-knob');
-            zone.style.display = 'block';
-
-            let touchId = null, startX = 0, startY = 0;
-
-            zone.addEventListener('touchstart', (e) => {
-                const t = e.changedTouches[0];
-                touchId = t.identifier;
-                const rect = zone.getBoundingClientRect();
-                startX = rect.left + rect.width / 2;
-                startY = rect.top + rect.height / 2;
-            });
-
-            zone.addEventListener('touchmove', (e) => {
-                for (let i = 0; i < e.changedTouches.length; i++) {
-                    const t = e.changedTouches[i];
-                    if (t.identifier === touchId) {
-                        const dx = t.clientX - startX;
-                        const dy = t.clientY - startY;
-                        const dist = Math.min(45, Math.hypot(dx, dy));
-                        const angle = Math.atan2(dy, dx);
-
-                        const kx = Math.cos(angle) * dist;
-                        const ky = Math.sin(angle) * dist;
-                        knob.style.transform = `translate(${kx}px, ${ky}px)`;
-
-                        joystickVector.x = kx / 45;
-                        joystickVector.y = ky / 45;
-                    }
-                }
-            });
-
-            const resetJoy = () => {
-                touchId = null;
-                knob.style.transform = `translate(0px, 0px)`;
-                joystickVector = { x: 0, y: 0 };
-            };
-            zone.addEventListener('touchend', resetJoy);
-            zone.addEventListener('touchcancel', resetJoy);
-        }
-
-        // 3D 遊戲循環 (Animation Loop & AI 捕食邏輯)
         function animate() {
             requestAnimationFrame(animate);
 
             if (isPlaying && player) {
-                // 1. 玩家移動計算
                 let moveX = 0, moveZ = 0;
                 if (keys.w) moveZ -= 1;
                 if (keys.s) moveZ += 1;
@@ -479,22 +515,19 @@
                     player.position.z += (moveZ / len) * playerRole.speed;
                 }
 
-                // 邊界限制
                 const limit = MAP_SIZE / 2 - 2;
                 player.position.x = Math.max(-limit, Math.min(limit, player.position.x));
                 player.position.z = Math.max(-limit, Math.min(limit, player.position.z));
 
-                // 鏡頭平滑跟隨玩家
                 camera.position.x += (player.position.x - camera.position.x) * 0.08;
                 camera.position.z += (player.position.z + 18 - camera.position.z) * 0.08;
                 camera.lookAt(player.position.x, 0, player.position.z);
 
-                // 2. 環境生物 AI 行為與碰撞檢測
+                // AI 行為與碰撞
                 for (let i = entities.length - 1; i >= 0; i--) {
                     const ent = entities[i];
                     const distToPlayer = player.position.distanceTo(ent.position);
 
-                    // AI 移動（草不移動，動物會隨機漫步或追逐/逃跑）
                     if (ent.userData.type !== 'grass') {
                         ent.userData.changeTimer--;
                         if (ent.userData.changeTimer <= 0) {
@@ -503,7 +536,6 @@
                             ent.userData.changeTimer = 60 + Math.random() * 60;
                         }
 
-                        // 天敵靠近時主動追逐玩家
                         if (playerRole.predators.includes(ent.userData.type) && distToPlayer < 12) {
                             ent.userData.vx = (player.position.x - ent.position.x) * 0.015;
                             ent.userData.vz = (player.position.z - ent.position.z) * 0.015;
@@ -515,9 +547,7 @@
                         ent.position.z = Math.max(-limit, Math.min(limit, ent.position.z));
                     }
 
-                    // 3. 碰撞判定（捕食與被捕食）
                     if (distToPlayer < 1.8) {
-                        // 情況 A：玩家吃掉獵物
                         if (playerRole.prey.includes(ent.userData.type)) {
                             playSound('eat');
                             if (ent.userData.type === 'grass') score += 10;
@@ -527,17 +557,12 @@
                             document.getElementById('score').innerText = score;
                             scene.remove(ent);
                             entities.splice(i, 1);
-
-                            // 吃掉後於隨機位置重新長出/生成該生物
                             spawnEntityRandom(ent.userData.type);
-                        }
-                        // 情況 B：天敵撞到玩家（玩家扣血）
-                        else if (playerRole.predators.includes(ent.userData.type)) {
+                        } else if (playerRole.predators.includes(ent.userData.type)) {
                             playSound('hit');
                             lives--;
                             updateLivesDisplay();
 
-                            // 彈開玩家避免連續碰撞
                             player.position.x += (player.position.x - ent.position.x) * 3;
                             player.position.z += (player.position.z - ent.position.z) * 3;
 
