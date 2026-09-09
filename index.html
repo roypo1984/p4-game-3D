@@ -2,15 +2,13 @@
 <html lang="zh-Hant">
 <head>
     <meta charset="UTF-8">
-    <!-- 嚴格禁止使用者手勢縮放，適配全螢幕 -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>🌿 3D 食物鏈生存大冒險 (受傷半紅警示版)</title>
+    <title>🌿 3D 食物鏈生態生存大冒險 (四大生態自選版)</title>
     <!-- Tailwind CSS & Three.js 3D 引擎 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500;700&display=swap" rel="stylesheet">
     <style>
-        /* 徹底停用所有瀏覽器原生手勢與縮放行為 */
         html, body {
             margin: 0;
             padding: 0;
@@ -26,24 +24,22 @@
             background: #87ceeb;
         }
 
-        /* 全螢幕半紅受傷警示光暈層 (預設透明) */
+        /* 🩸 全螢幕半紅受傷警示光暈層 */
         #damage-overlay {
             position: fixed;
             inset: 0;
-            background: radial-gradient(circle, rgba(239, 68, 68, 0.15) 20%, rgba(220, 38, 38, 0.65) 100%);
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.15) 20%, rgba(220, 38, 38, 0.7) 100%);
             pointer-events: none;
             z-index: 45;
             opacity: 0;
             transition: opacity 0.1s ease-out;
         }
-        #damage-overlay.active {
-            opacity: 1;
-        }
+        #damage-overlay.active { opacity: 1; }
 
-        /* 受傷震動大字浮動警示 */
+        /* ⚠️ 受傷大字震動提示 */
         #damage-banner {
             position: fixed;
-            top: 22%;
+            top: 20%;
             left: 50%;
             transform: translate(-50%, -50%) scale(0.8);
             pointer-events: none;
@@ -56,16 +52,15 @@
             transform: translate(-50%, -50%) scale(1);
             animation: shake 0.35s ease-in-out;
         }
-
         @keyframes shake {
             0%, 100% { transform: translate(-50%, -50%) rotate(0deg); }
-            20% { transform: translate(-55%, -48%) rotate(-2deg); }
-            40% { transform: translate(-45%, -52%) rotate(2deg); }
-            60% { transform: translate(-53%, -50%) rotate(-1deg); }
-            80% { transform: translate(-47%, -49%) rotate(1deg); }
+            20% { transform: translate(-54%, -48%) rotate(-2deg); }
+            40% { transform: translate(-46%, -52%) rotate(2deg); }
+            60% { transform: translate(-52%, -50%) rotate(-1deg); }
+            80% { transform: translate(-48%, -49%) rotate(1deg); }
         }
 
-        /* 全螢幕動態懸浮搖桿 (預設隱藏) */
+        /* 🕹️ 全螢幕動態懸浮搖桿 */
         #dynamic-joystick {
             position: fixed;
             top: 0;
@@ -100,6 +95,8 @@
             transform: translate(0px, 0px);
             will-change: transform;
         }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     </style>
 </head>
 <body class="select-none">
@@ -107,38 +104,41 @@
     <!-- 3D 渲染畫布容器 -->
     <div id="game-canvas" class="w-full h-screen"></div>
 
-    <!-- 🩸 半紅畫面受傷光暈層 -->
+    <!-- 🩸 受傷半紅警示光暈層 -->
     <div id="damage-overlay"></div>
 
-    <!-- ⚠️ 受傷浮動警示文字 -->
+    <!-- ⚠️ 受傷警示條 -->
     <div id="damage-banner" class="bg-rose-600/95 border-4 border-yellow-300 text-white px-6 py-3 rounded-3xl shadow-2xl flex items-center gap-3">
         <span class="text-3xl animate-bounce">🩸</span>
-        <span class="text-xl md:text-2xl font-black text-yellow-200">受到天敵攻擊！生命 -1！快逃！</span>
+        <span class="text-lg md:text-2xl font-black text-yellow-200">受到天敵攻擊！生命 -1！快逃！</span>
     </div>
 
     <!-- 遊戲 HUD (頂部資訊欄) -->
-    <div class="absolute top-3 left-0 right-0 px-4 flex justify-between items-start pointer-events-none z-30 max-w-5xl mx-auto">
+    <div class="absolute top-3 left-0 right-0 px-4 flex justify-between items-start pointer-events-none z-30 max-w-6xl mx-auto">
         <!-- 玩家角色與任務提示卡 -->
-        <div class="bg-white/90 backdrop-blur-md border-4 border-emerald-400 rounded-2xl p-3 shadow-lg max-w-md pointer-events-auto">
-            <div class="flex items-center gap-2">
-                <span id="player-avatar" class="text-3xl md:text-4xl">🐰</span>
+        <div class="bg-white/95 backdrop-blur-md border-4 border-teal-400 rounded-2xl p-3 shadow-lg max-w-lg pointer-events-auto">
+            <div class="flex items-center gap-3">
+                <span id="player-avatar" class="text-4xl">🐰</span>
                 <div>
-                    <h2 id="player-role-title" class="text-lg md:text-xl font-black text-slate-800">可愛小兔 (草食性動物)</h2>
-                    <p id="player-mission" class="text-xs md:text-sm font-bold text-emerald-700">🎯 吃 🌿 嫩草 | ⚠️ 躲避 🦊 狐狸、🐅 老虎</p>
+                    <div class="flex items-center gap-2">
+                        <span id="hud-eco-tag" class="text-xs bg-teal-100 text-teal-800 font-black px-2 py-0.5 rounded-full">🌲 森林篇</span>
+                        <h2 id="player-role-title" class="text-base md:text-lg font-black text-slate-800">軟萌白兔 (草食性動物)</h2>
+                    </div>
+                    <p id="player-mission" class="text-xs md:text-sm font-bold text-emerald-700 mt-0.5">🎯 吃 🌿 嫩草 | ⚠️ 躲避天敵</p>
                 </div>
             </div>
         </div>
 
-        <!-- 倒數計時與生命值 -->
+        <!-- 倒數計時、得分與生命值 -->
         <div class="flex flex-col items-end gap-2">
             <div class="bg-amber-400 border-4 border-amber-500 text-slate-900 px-5 py-1.5 rounded-full font-black text-2xl md:text-3xl shadow-lg flex items-center gap-2">
                 <span>⏳</span>
                 <span id="timer">60</span>s
             </div>
-            <div class="bg-white/90 backdrop-blur-md px-4 py-1 rounded-full border-2 border-slate-300 font-bold text-lg text-slate-800 shadow">
-                得分: <span id="score" class="text-emerald-600 text-2xl font-black">0</span>
+            <div class="bg-white/90 backdrop-blur-md px-4 py-1 rounded-full border-2 border-slate-300 font-bold text-base md:text-lg text-slate-800 shadow">
+                得分: <span id="score" class="text-emerald-600 text-xl md:text-2xl font-black">0</span>
             </div>
-            <div id="hearts" class="text-2xl drop-shadow transition-all duration-300">❤️❤️❤️</div>
+            <div id="hearts" class="text-2xl drop-shadow">❤️❤️❤️</div>
         </div>
     </div>
 
@@ -149,31 +149,74 @@
         </div>
     </div>
 
-    <!-- 遊戲開始 / 結束結算彈窗 (Modal) -->
-    <div id="game-modal" class="absolute inset-0 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
-        <div class="bg-white border-8 border-teal-400 rounded-3xl p-6 md:p-8 max-w-lg w-full text-center shadow-2xl animate-fade-in">
-            <h1 id="modal-title" class="text-3xl md:text-4xl font-black text-teal-800 mb-3">🌿 3D 食物鏈生存大冒險</h1>
+    <!-- 🎮 遊戲選單 / 結算彈窗 (Modal) -->
+    <div id="game-modal" class="absolute inset-0 bg-slate-900/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 z-50">
+        <div class="bg-white border-8 border-teal-400 rounded-3xl p-5 md:p-7 max-w-2xl w-full text-center shadow-2xl max-h-[92vh] flex flex-col justify-between overflow-hidden">
             
-            <div id="modal-role-card" class="bg-emerald-50 border-4 border-emerald-200 rounded-2xl p-4 my-4">
-                <div id="modal-emoji" class="text-6xl my-1 animate-bounce">🎲</div>
-                <h3 id="modal-role-name" class="text-2xl font-black text-slate-800">準備隨機抽取生物...</h3>
-                <p id="modal-role-desc" class="text-sm font-bold text-slate-600 mt-2">在 60 秒內，根據食物鏈法則生存下去！</p>
+            <header>
+                <h1 id="modal-title" class="text-2xl md:text-4xl font-black text-teal-800">🌿 3D 食物鏈生態生存大冒險</h1>
+                <p id="modal-subtitle" class="text-xs md:text-sm font-bold text-slate-500 mt-1">小學四年級科學科課堂教材</p>
+            </header>
+
+            <!-- 1. 初次進入：隨機模式抽卡區 -->
+            <div id="first-time-view" class="my-3">
+                <div class="bg-emerald-50 border-4 border-emerald-200 rounded-2xl p-4 md:p-6 shadow-inner">
+                    <div class="text-6xl my-2 animate-bounce">🎲</div>
+                    <h3 class="text-xl md:text-2xl font-black text-emerald-950">第一次挑戰：生態盲盒大抽取！</h3>
+                    <p class="text-sm md:text-base font-bold text-slate-600 mt-2">
+                        系統將隨機為您挑選一個【生態圈】與【角色】！在 60 秒內盡量吃能吃的生物，並躲避致命天敵！
+                    </p>
+                </div>
             </div>
 
-            <div id="modal-stats" class="hidden bg-amber-50 border-2 border-amber-300 rounded-xl p-3 my-3 text-slate-700 font-bold text-lg">
-                最終得分：<span id="final-score" class="text-3xl font-black text-amber-600">0</span>
+            <!-- 2. 第二次後解鎖：自選生態與角色介面 -->
+            <div id="custom-select-view" class="hidden flex-1 overflow-y-auto custom-scroll pr-1 my-2 text-left">
+                
+                <!-- 上一場成績展示條 (若剛結束一局) -->
+                <div id="modal-stats" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-3 text-center text-slate-700 font-bold text-base">
+                    上一場最終得分：<span id="final-score" class="text-2xl font-black text-amber-600">0</span>
+                </div>
+
+                <!-- 生態圈切換 Tabs -->
+                <label class="text-xs md:text-sm font-black text-slate-500 uppercase tracking-wider block mb-1.5">步驟 1：選擇生態圈</label>
+                <div class="grid grid-cols-4 gap-2 mb-4">
+                    <button onclick="selectEcosystem('forest')" id="tab-forest" class="eco-tab bg-emerald-600 text-white font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-emerald-600 transition-all">🌲 森林篇</button>
+                    <button onclick="selectEcosystem('ocean')" id="tab-ocean" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🌊 海洋篇</button>
+                    <button onclick="selectEcosystem('farm')" id="tab-farm" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🌾 田園篇</button>
+                    <button onclick="selectEcosystem('garden')" id="tab-garden" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🍂 花園篇</button>
+                </div>
+
+                <!-- 該生態完整食物鏈一覽展示板 -->
+                <div class="bg-slate-50 border-2 border-teal-200 rounded-2xl p-3 mb-4 shadow-sm">
+                    <span class="text-xs font-black text-teal-800 block mb-1">📋 該生態完整食物鏈結構：</span>
+                    <div id="eco-chain-display" class="flex items-center justify-between bg-white p-2 rounded-xl text-xs md:text-sm font-bold border border-slate-200 text-slate-700">
+                        <!-- 動態生成 -->
+                    </div>
+                </div>
+
+                <!-- 步驟 2：選擇你想扮演的生物 -->
+                <label class="text-xs md:text-sm font-black text-slate-500 uppercase tracking-wider block mb-1.5">步驟 2：點擊選擇你想扮演的生物</label>
+                <div id="role-selection-grid" class="grid grid-cols-3 gap-2.5">
+                    <!-- 動態生成 3 隻動物可選卡片 -->
+                </div>
             </div>
 
-            <button id="start-btn" onclick="startGame()" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-2xl py-4 rounded-2xl shadow-xl transition-all">
-                🚀 開始生存挑戰！
-            </button>
-            <p class="text-xs text-slate-400 font-bold mt-3">💻 電腦操作：WASD 或 方向鍵 ｜ 📱 觸控操作：點擊螢幕任意位置滑動</p>
+            <!-- 控制按鈕 -->
+            <footer class="mt-3">
+                <button id="main-action-btn" onclick="handleMainAction()" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-xl md:text-2xl py-3.5 rounded-2xl shadow-xl transition-all">
+                    🚀 開始隨機生存挑戰！
+                </button>
+                <div class="flex justify-between items-center text-[11px] md:text-xs text-slate-400 font-bold mt-2 px-1">
+                    <span>💻 鍵盤：WASD 或 方向鍵</span>
+                    <span>📱 觸控：全螢幕任意位置按下滑動</span>
+                </div>
+            </footer>
         </div>
     </div>
 
-    <!-- 遊戲邏輯與渲染引擎 -->
+    <!-- 遊戲全邏輯腳本 -->
     <script>
-        /* ================= 1. 嚴格防縮放與手勢攔截 ================= */
+        /* ================= 1. 手勢縮放攔截 ================= */
         document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
@@ -218,50 +261,71 @@
             }
         }
 
-        /* ================= 3. 食物鏈角色設定 ================= */
-        const ROLES = {
-            rabbit: {
-                name: "可愛小兔",
-                roleText: "草食性動物",
-                emoji: "🐰",
-                color: 0xffffff,
-                speed: 0.23,
-                prey: ["grass"],
-                predators: ["fox", "tiger"],
-                mission: "🎯 吃 🌿 嫩草 (+10分) | ⚠️ 躲避 🦊 狐狸、🐅 老虎"
+        /* ================= 3. 四大生態圈與物種角色設定 ================= */
+        const ECOSYSTEMS = {
+            forest: {
+                id: 'forest',
+                name: '🌲 森林篇',
+                bgSky: 0xa7f3d0,
+                groundColor: 0x4ade80,
+                producer: { id: 'grass', name: '翠綠青草', roleText: '生產者(植物)', emoji: '🌿', color: 0x22c55e, size: 0.6, score: 10 },
+                roles: {
+                    rabbit: { id: 'rabbit', name: '軟萌白兔', roleText: '草食性動物', emoji: '🐰', color: 0xffffff, size: 0.9, speed: 0.23, prey: ['grass'], predators: ['fox', 'tiger'], mission: '🎯 吃 🌿 嫩草 (+10分) | ⚠️ 躲避 🦊 狐狸、🐅 老虎' },
+                    fox: { id: 'fox', name: '機靈狐狸', roleText: '肉食性動物', emoji: '🦊', color: 0xf97316, size: 1.1, speed: 0.21, prey: ['rabbit', 'grass'], predators: ['tiger'], mission: '🎯 捕食 🐰 小兔 (+20分)、🌿 嫩草 (+5分) | ⚠️ 躲避 🐅 老虎' },
+                    tiger: { id: 'tiger', name: '威猛老虎', roleText: '頂級肉食動物', emoji: '🐅', color: 0xeab308, size: 1.4, speed: 0.20, prey: ['fox', 'rabbit'], predators: [], mission: '🎯 捕食 🦊 狐狸 (+30分)、🐰 小兔 (+15分) | 👑 無天敵，全場巡獵！' }
+                }
             },
-            fox: {
-                name: "機靈狐狸",
-                roleText: "肉食/雜食性動物",
-                emoji: "🦊",
-                color: 0xf97316,
-                speed: 0.21,
-                prey: ["rabbit", "grass"],
-                predators: ["tiger"],
-                mission: "🎯 捕食 🐰 小兔 (+20分)、🌿 嫩草 (+5分) | ⚠️ 躲避 🐅 老虎"
+            ocean: {
+                id: 'ocean',
+                name: '🌊 海洋篇',
+                bgSky: 0xbae6fd,
+                groundColor: 0x0284c7,
+                producer: { id: 'algae', name: '漂浮海藻', roleText: '生產者(植物)', emoji: '🟢', color: 0x10b981, size: 0.6, score: 10 },
+                roles: {
+                    shrimp: { id: 'shrimp', name: '活力小蝦', roleText: '草食性動物', emoji: '🦐', color: 0xf87171, size: 0.8, speed: 0.24, prey: ['algae'], predators: ['fish', 'shark'], mission: '🎯 吃 🟢 漂浮海藻 (+10分) | ⚠️ 躲避 🐟 呆萌小魚、🦈 胖胖鯊魚' },
+                    fish: { id: 'fish', name: '呆萌小魚', roleText: '肉食性動物', emoji: '🐟', color: 0x38bdf8, size: 1.0, speed: 0.21, prey: ['shrimp', 'algae'], predators: ['shark'], mission: '🎯 捕食 🦐 小蝦 (+20分)、🟢 海藻 (+5分) | ⚠️ 躲避 🦈 胖胖鯊魚' },
+                    shark: { id: 'shark', name: '胖胖鯊魚', roleText: '頂級肉食動物', emoji: '🦈', color: 0x64748b, size: 1.5, speed: 0.20, prey: ['fish', 'shrimp'], predators: [], mission: '🎯 捕食 🐟 小魚 (+30分)、🦐 小蝦 (+15分) | 👑 海洋霸主，無天敵！' }
+                }
             },
-            tiger: {
-                name: "威猛大虎",
-                roleText: "肉食性動物 (森林之王)",
-                emoji: "🐅",
-                color: 0xeab308,
-                speed: 0.20,
-                prey: ["fox", "rabbit"],
-                predators: [],
-                mission: "🎯 捕食 🦊 狐狸 (+30分)、🐰 小兔 (+15分) | 👑 無天敵，盡情衝分！"
+            farm: {
+                id: 'farm',
+                name: '🌾 田園篇',
+                bgSky: 0xfef08a,
+                groundColor: 0xd97706,
+                producer: { id: 'corn', name: '金黃玉米', roleText: '生產者(植物)', emoji: '🌽', color: 0xfacc15, size: 0.6, score: 10 },
+                roles: {
+                    mouse: { id: 'mouse', name: '貪吃田鼠', roleText: '草食性動物', emoji: '🐭', color: 0xa8a29e, size: 0.8, speed: 0.24, prey: ['corn'], predators: ['snake', 'eagle'], mission: '🎯 吃 🌽 金黃玉米 (+10分) | ⚠️ 躲避 🐍 綠紋小蛇、🦅 威武老鷹' },
+                    snake: { id: 'snake', name: '綠紋小蛇', roleText: '肉食性動物', emoji: '🐍', color: 0x16a34a, size: 1.0, speed: 0.21, prey: ['mouse', 'corn'], predators: ['eagle'], mission: '🎯 捕食 🐭 田鼠 (+20分)、🌽 玉米 (+5分) | ⚠️ 躲避 🦅 威武老鷹' },
+                    eagle: { id: 'eagle', name: '威武老鷹', roleText: '頂級肉食動物', emoji: '🦅', color: 0x78350f, size: 1.4, speed: 0.20, prey: ['snake', 'mouse'], predators: [], mission: '🎯 捕食 🐍 小蛇 (+30分)、🐭 田鼠 (+15分) | 👑 空中霸主，無天敵！' }
+                }
+            },
+            garden: {
+                id: 'garden',
+                name: '🍂 花園篇',
+                bgSky: 0xfbcfe8,
+                groundColor: 0x059669,
+                producer: { id: 'sap', name: '甜美樹汁', roleText: '生產者(植物)', emoji: '🌳', color: 0x15803d, size: 0.6, score: 10 },
+                roles: {
+                    cicada: { id: 'cicada', name: '愛唱歌蟬', roleText: '草食性動物', emoji: '🐛', color: 0x84cc16, size: 0.8, speed: 0.24, prey: ['sap'], predators: ['mantis', 'bird'], mission: '🎯 吸 🌳 甜美樹汁 (+10分) | ⚠️ 躲避 🦗 帥氣螳螂、🐦 敏捷黃雀' },
+                    mantis: { id: 'mantis', name: '帥氣螳螂', roleText: '肉食性動物', emoji: '🦗', color: 0x22c55e, size: 1.1, speed: 0.21, prey: ['cicada', 'sap'], predators: ['bird'], mission: '🎯 捕食 🐛 愛唱歌蟬 (+20分) | ⚠️ 躲避 🐦 敏捷黃雀' },
+                    bird: { id: 'bird', name: '敏捷黃雀', roleText: '頂級肉食動物', emoji: '🐦', color: 0xfacc15, size: 1.3, speed: 0.20, prey: ['mantis', 'cicada'], predators: [], mission: '🎯 捕食 🦗 螳螂 (+30分)、🐛 蟬 (+15分) | 👑 螳螂捕蟬黃雀在後，無天敵！' }
+                }
             }
         };
 
         /* ================= 4. 遊戲核心變數 ================= */
-        let scene, camera, renderer;
-        let player, playerRoleKey, playerRole;
+        let scene, camera, renderer, groundMesh;
+        let currentEcoKey = 'forest', currentEco = ECOSYSTEMS.forest;
+        let playerRoleKey = 'rabbit', playerRole = ECOSYSTEMS.forest.roles.rabbit;
+        let selectedEcoKey = 'forest', selectedRoleKey = 'rabbit';
+
+        let hasPlayedOnce = false; // 是否已玩過一次 (解鎖自選)
         let entities = [];
         let score = 0, timeLeft = 60, lives = 3, isPlaying = false;
         let timerInterval = null;
         let keys = { w: false, a: false, s: false, d: false };
         let joystickVector = { x: 0, y: 0 };
 
-        // 受傷無敵時間與警示控制
         let isInvincible = false;
         let invincibleTimer = 0;
         let cameraShakeIntensity = 0;
@@ -273,8 +337,8 @@
         function init3D() {
             const container = document.getElementById('game-canvas');
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0xa7f3d0);
-            scene.fog = new THREE.Fog(0xa7f3d0, 30, 75);
+            scene.background = new THREE.Color(currentEco.bgSky);
+            scene.fog = new THREE.Fog(currentEco.bgSky, 30, 75);
 
             camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
             camera.position.set(0, 18, 22);
@@ -293,13 +357,13 @@
             sunLight.castShadow = true;
             scene.add(sunLight);
 
-            // 草地地面
+            // 地面網格
             const groundGeo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE);
-            const groundMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
-            const ground = new THREE.Mesh(groundGeo, groundMat);
-            ground.rotation.x = -Math.PI / 2;
-            ground.receiveShadow = true;
-            scene.add(ground);
+            const groundMat = new THREE.MeshLambertMaterial({ color: currentEco.groundColor });
+            groundMesh = new THREE.Mesh(groundGeo, groundMat);
+            groundMesh.rotation.x = -Math.PI / 2;
+            groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
 
             createBorders();
 
@@ -330,34 +394,26 @@
             }
         }
 
-        function create3DEntity(type, x, z) {
+        function create3DEntity(typeInfo, x, z) {
             const group = new THREE.Group();
+            const size = typeInfo.size || 1;
+            const color = typeInfo.color || 0xffffff;
 
-            let color = 0xffffff, size = 1;
-            if (type === 'rabbit') { color = 0xffffff; size = 0.9; }
-            else if (type === 'fox') { color = 0xf97316; size = 1.1; }
-            else if (type === 'tiger') { color = 0xeab308; size = 1.4; }
-            else if (type === 'grass') { color = 0x22c55e; size = 0.6; }
-
-            const bodyGeo = (type === 'grass') ? new THREE.DodecahedronGeometry(size) : new THREE.SphereGeometry(size, 8, 8);
+            const bodyGeo = (typeInfo.roleText.includes('生產者')) ? new THREE.DodecahedronGeometry(size) : new THREE.SphereGeometry(size, 8, 8);
             const bodyMat = new THREE.MeshLambertMaterial({ color: color, transparent: true, opacity: 1 });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
             body.position.y = size;
             body.castShadow = true;
             group.add(body);
 
-            // Emoji Sprite 懸浮頭像
+            // Emoji Sprite
             const canvas = document.createElement('canvas');
             canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
             ctx.font = '80px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            let emoji = "🌿";
-            if (type === 'rabbit') emoji = "🐰";
-            if (type === 'fox') emoji = "🦊";
-            if (type === 'tiger') emoji = "🐅";
-            ctx.fillText(emoji, 64, 64);
+            ctx.fillText(typeInfo.emoji, 64, 64);
 
             const texture = new THREE.CanvasTexture(canvas);
             const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
@@ -368,7 +424,8 @@
 
             group.position.set(x, 0, z);
             group.userData = {
-                type: type,
+                id: typeInfo.id,
+                isProducer: typeInfo.roleText.includes('生產者'),
                 vx: (Math.random() - 0.5) * 0.08,
                 vz: (Math.random() - 0.5) * 0.08,
                 changeTimer: Math.random() * 60
@@ -378,102 +435,113 @@
             return group;
         }
 
-        /* ================= 5. 全螢幕動態懸浮搖桿 ================= */
-        function setupDynamicFloatingJoystick() {
-            const joy = document.getElementById('dynamic-joystick');
-            const knob = document.getElementById('joystick-knob');
-            const maxRadius = 45;
+        /* ================= 5. 自選生態與生物 UI 邏輯 ================= */
+        function selectEcosystem(ecoKey) {
+            selectedEcoKey = ecoKey;
+            const eco = ECOSYSTEMS[ecoKey];
 
-            let activePointerId = null;
-            let startX = 0, startY = 0;
-
-            window.addEventListener('pointerdown', (e) => {
-                if (!isPlaying) return;
-                if (e.target.closest('#game-modal') || e.target.closest('button')) return;
-
-                if (activePointerId === null) {
-                    activePointerId = e.pointerId;
-                    startX = e.clientX;
-                    startY = e.clientY;
-
-                    joy.style.left = `${startX}px`;
-                    joy.style.top = `${startY}px`;
-                    joy.style.display = 'block';
-
-                    knob.style.transform = `translate(0px, 0px)`;
-                    joystickVector = { x: 0, y: 0 };
-                }
-            }, { passive: false });
-
-            window.addEventListener('pointermove', (e) => {
-                if (!isPlaying || e.pointerId !== activePointerId) return;
-
-                const dx = e.clientX - startX;
-                const dy = e.clientY - startY;
-                const dist = Math.hypot(dx, dy);
-                const angle = Math.atan2(dy, dx);
-
-                const clampedDist = Math.min(maxRadius, dist);
-                const kx = Math.cos(angle) * clampedDist;
-                const ky = Math.sin(angle) * clampedDist;
-
-                knob.style.transform = `translate(${kx}px, ${ky}px)`;
-
-                joystickVector.x = kx / maxRadius;
-                joystickVector.y = ky / maxRadius;
-            }, { passive: false });
-
-            const hideJoystick = (e) => {
-                if (e.pointerId === activePointerId) {
-                    activePointerId = null;
-                    joy.style.display = 'none';
-                    knob.style.transform = `translate(0px, 0px)`;
-                    joystickVector = { x: 0, y: 0 };
-                }
-            };
-
-            window.addEventListener('pointerup', hideJoystick);
-            window.addEventListener('pointercancel', hideJoystick);
-        }
-
-        function setupKeyboardControls() {
-            window.addEventListener('keydown', (e) => {
-                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
-                if (e.key === 's' || e.key === 'ArrowDown') keys.s = true;
-                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
-                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+            // 更新 Tabs 樣式
+            document.querySelectorAll('.eco-tab').forEach(btn => {
+                btn.className = "eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all";
             });
-            window.addEventListener('keyup', (e) => {
-                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
-                if (e.key === 's' || e.key === 'ArrowDown') keys.s = false;
-                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
-                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+            document.getElementById(`tab-${ecoKey}`).className = "eco-tab bg-teal-600 text-white font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-teal-600 transition-all scale-105";
+
+            // 渲染食物鏈一覽展示板
+            const chainBox = document.getElementById('eco-chain-display');
+            const roleList = Object.values(eco.roles);
+            chainBox.innerHTML = `
+                <span>${eco.producer.emoji} ${eco.producer.name}</span> <span class="text-teal-500">➔</span>
+                <span>${roleList[0].emoji} ${roleList[0].name}</span> <span class="text-teal-500">➔</span>
+                <span>${roleList[1].emoji} ${roleList[1].name}</span> <span class="text-teal-500">➔</span>
+                <span>${roleList[2].emoji} ${roleList[2].name}</span>
+            `;
+
+            // 渲染 3 隻可選動物卡片
+            const grid = document.getElementById('role-selection-grid');
+            grid.innerHTML = "";
+            roleList.forEach((role, idx) => {
+                const card = document.createElement('div');
+                const isSelected = (idx === 0);
+                if (isSelected) selectedRoleKey = role.id;
+
+                card.id = `role-card-${role.id}`;
+                card.className = `role-choice-card cursor-pointer border-4 rounded-2xl p-2.5 flex flex-col items-center justify-between text-center transition-all ${
+                    isSelected ? 'bg-amber-100 border-amber-400 shadow-md scale-105' : 'bg-white border-slate-200 hover:border-teal-300'
+                }`;
+                card.onclick = () => chooseRole(role.id);
+                card.innerHTML = `
+                    <span class="text-4xl md:text-5xl my-1">${role.emoji}</span>
+                    <h4 class="font-black text-slate-900 text-sm md:text-base">${role.name}</h4>
+                    <span class="text-[10px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full mt-1">${role.roleText}</span>
+                `;
+                grid.appendChild(card);
             });
         }
 
-        function startGame() {
-            const roleKeys = Object.keys(ROLES);
-            playerRoleKey = roleKeys[Math.floor(Math.random() * roleKeys.length)];
-            playerRole = ROLES[playerRoleKey];
+        function chooseRole(roleId) {
+            selectedRoleKey = roleId;
+            document.querySelectorAll('.role-choice-card').forEach(c => {
+                c.className = "role-choice-card cursor-pointer border-4 rounded-2xl p-2.5 flex flex-col items-center justify-between text-center transition-all bg-white border-slate-200 hover:border-teal-300";
+            });
+            const selectedElem = document.getElementById(`role-card-${roleId}`);
+            if (selectedElem) {
+                selectedElem.className = "role-choice-card cursor-pointer border-4 rounded-2xl p-2.5 flex flex-col items-center justify-between text-center transition-all bg-amber-100 border-amber-400 shadow-md scale-105";
+            }
+        }
 
+        // 點擊主動作按鈕（開始遊戲）
+        function handleMainAction() {
+            if (!hasPlayedOnce) {
+                // 第一次：隨機生態與角色
+                const ecoKeys = Object.keys(ECOSYSTEMS);
+                currentEcoKey = ecoKeys[Math.floor(Math.random() * ecoKeys.length)];
+                currentEco = ECOSYSTEMS[currentEcoKey];
+
+                const roleKeys = Object.keys(currentEco.roles);
+                playerRoleKey = roleKeys[Math.floor(Math.random() * roleKeys.length)];
+                playerRole = currentEco.roles[playerRoleKey];
+            } else {
+                // 第二次後：依據玩家在 UI 上的自選
+                currentEcoKey = selectedEcoKey;
+                currentEco = ECOSYSTEMS[currentEcoKey];
+                playerRoleKey = selectedRoleKey;
+                playerRole = currentEco.roles[playerRoleKey];
+            }
+
+            launchGame();
+        }
+
+        /* ================= 6. 啟動遊戲局 ================= */
+        function launchGame() {
+            // 切換 3D 環境顏色
+            scene.background.setHex(currentEco.bgSky);
+            scene.fog.color.setHex(currentEco.bgSky);
+            groundMesh.material.color.setHex(currentEco.groundColor);
+
+            // 更新 HUD
+            document.getElementById('hud-eco-tag').innerText = currentEco.name;
             document.getElementById('player-avatar').innerText = playerRole.emoji;
             document.getElementById('player-role-title').innerText = `${playerRole.name} (${playerRole.roleText})`;
             document.getElementById('player-mission').innerText = playerRole.mission;
 
+            // 清理舊實體
             entities.forEach(e => scene.remove(e));
             entities = [];
             if (player) scene.remove(player);
 
-            player = create3DEntity(playerRoleKey, 0, 0);
+            // 建立玩家 3D 模型
+            player = create3DEntity(playerRole, 0, 0);
 
-            for (let i = 0; i < 20; i++) spawnEntityRandom('grass');
-            for (let i = 0; i < 8; i++) spawnEntityRandom('rabbit');
-            for (let i = 0; i < 4; i++) spawnEntityRandom('fox');
-            for (let i = 0; i < 2; i++) spawnEntityRandom('tiger');
+            // 依照生態圈生成環境物種
+            const roleList = Object.values(currentEco.roles);
+            for (let i = 0; i < 22; i++) spawnEntityRandom(currentEco.producer);
+            for (let i = 0; i < 8; i++) spawnEntityRandom(roleList[0]);
+            for (let i = 0; i < 4; i++) spawnEntityRandom(roleList[1]);
+            for (let i = 0; i < 2; i++) spawnEntityRandom(roleList[2]);
 
             score = 0;
             timeLeft = 60;
-            lives = (playerRoleKey === 'tiger') ? 1 : 3;
+            lives = (playerRole.predators.length === 0) ? 1 : 3;
             isInvincible = false;
             invincibleTimer = 0;
 
@@ -497,204 +565,44 @@
             }, 1000);
         }
 
-        function spawnEntityRandom(type) {
+        function spawnEntityRandom(typeInfo) {
             const x = (Math.random() - 0.5) * (MAP_SIZE - 10);
             const z = (Math.random() - 0.5) * (MAP_SIZE - 10);
-            const entity = create3DEntity(type, x, z);
+            const entity = create3DEntity(typeInfo, x, z);
             entities.push(entity);
         }
 
         function updateLivesDisplay() {
-            if (playerRoleKey === 'tiger') {
+            if (playerRole.predators.length === 0) {
                 document.getElementById('hearts').innerText = "👑 頂級肉食動物";
             } else {
                 document.getElementById('hearts').innerText = "❤️".repeat(lives);
             }
         }
 
-        /* ================= 6. 觸發受傷半紅畫面與警示 ================= */
         function triggerDamageAlert() {
             playSound('hit');
-
-            // 1. 半紅畫面覆蓋層快速閃現
             damageOverlay.classList.add('active');
-            setTimeout(() => {
-                damageOverlay.classList.remove('active');
-            }, 450);
+            setTimeout(() => damageOverlay.classList.remove('active'), 450);
 
-            // 2. 受傷大字震動跳出
             damageBanner.classList.add('show');
-            setTimeout(() => {
-                damageBanner.classList.remove('show');
-            }, 1200);
+            setTimeout(() => damageBanner.classList.remove('show'), 1200);
 
-            // 3. 鏡頭震動強烈度
             cameraShakeIntensity = 0.6;
-
-            // 4. 啟動 1.5 秒無敵時間（防止瞬間連續暴斃）
             isInvincible = true;
-            invincibleTimer = 90; // 約 90 幀 (~1.5 秒)
+            invincibleTimer = 90;
         }
 
         function endGame(isTimeout) {
             isPlaying = false;
             clearInterval(timerInterval);
 
+            // 標記已玩過一次，解鎖自選介面！
+            hasPlayedOnce = true;
+
             document.getElementById('dynamic-joystick').style.display = 'none';
             joystickVector = { x: 0, y: 0 };
             damageOverlay.classList.remove('active');
             damageBanner.classList.remove('show');
 
-            const modal = document.getElementById('game-modal');
-            const title = document.getElementById('modal-title');
-            const roleName = document.getElementById('modal-role-name');
-            const roleDesc = document.getElementById('modal-role-desc');
-            const emoji = document.getElementById('modal-emoji');
-            const stats = document.getElementById('modal-stats');
-            const finalScore = document.getElementById('final-score');
-            const btn = document.getElementById('start-btn');
-
-            stats.classList.remove('hidden');
-            finalScore.innerText = score;
-
-            if (lives <= 0) {
-                playSound('hit');
-                title.innerText = "💀 你被天敵吃掉了！";
-                roleName.innerText = "生存挑戰結束";
-                roleDesc.innerText = `你在生態系中扮演【${playerRole.name}】，要隨時留意天敵的蹤跡喔！`;
-                emoji.innerText = "😵";
-            } else {
-                playSound('win');
-                title.innerText = "🏆 成功生存 60 秒！";
-                roleName.innerText = `優秀生存者：${playerRole.name}`;
-                roleDesc.innerText = `你掌握了食物鏈的奧秘，順利存活並維持了能量傳遞！`;
-                emoji.innerText = "🎉";
-            }
-
-            btn.innerText = "🔄 再次隨機抽籤挑戰！";
-            modal.classList.remove('hidden');
-        }
-
-        function animate() {
-            requestAnimationFrame(animate);
-
-            if (isPlaying && player) {
-                // 1. 玩家移動計算
-                let moveX = 0, moveZ = 0;
-                if (keys.w) moveZ -= 1;
-                if (keys.s) moveZ += 1;
-                if (keys.a) moveX -= 1;
-                if (keys.d) moveX += 1;
-
-                if (joystickVector.x !== 0 || joystickVector.y !== 0) {
-                    moveX = joystickVector.x;
-                    moveZ = joystickVector.y;
-                }
-
-                if (moveX !== 0 || moveZ !== 0) {
-                    const len = Math.hypot(moveX, moveZ);
-                    player.position.x += (moveX / len) * playerRole.speed;
-                    player.position.z += (moveZ / len) * playerRole.speed;
-                }
-
-                const limit = MAP_SIZE / 2 - 2;
-                player.position.x = Math.max(-limit, Math.min(limit, player.position.x));
-                player.position.z = Math.max(-limit, Math.min(limit, player.position.z));
-
-                // 2. 無敵時間閃爍處理
-                if (isInvincible) {
-                    invincibleTimer--;
-                    // 每隔幾幀切換透明度產生閃爍感
-                    player.visible = (Math.floor(invincibleTimer / 6) % 2 === 0);
-                    if (invincibleTimer <= 0) {
-                        isInvincible = false;
-                        player.visible = true;
-                    }
-                } else {
-                    player.visible = true;
-                }
-
-                // 3. 鏡頭跟隨與受傷震動
-                let shakeX = 0, shakeZ = 0;
-                if (cameraShakeIntensity > 0) {
-                    shakeX = (Math.random() - 0.5) * cameraShakeIntensity;
-                    shakeZ = (Math.random() - 0.5) * cameraShakeIntensity;
-                    cameraShakeIntensity *= 0.88; // 快速衰減
-                    if (cameraShakeIntensity < 0.01) cameraShakeIntensity = 0;
-                }
-
-                camera.position.x += (player.position.x + shakeX - camera.position.x) * 0.08;
-                camera.position.z += (player.position.z + 18 + shakeZ - camera.position.z) * 0.08;
-                camera.lookAt(player.position.x, 0, player.position.z);
-
-                // 4. AI 行為與碰撞判定
-                for (let i = entities.length - 1; i >= 0; i--) {
-                    const ent = entities[i];
-                    const distToPlayer = player.position.distanceTo(ent.position);
-
-                    if (ent.userData.type !== 'grass') {
-                        ent.userData.changeTimer--;
-                        if (ent.userData.changeTimer <= 0) {
-                            ent.userData.vx = (Math.random() - 0.5) * 0.1;
-                            ent.userData.vz = (Math.random() - 0.5) * 0.1;
-                            ent.userData.changeTimer = 60 + Math.random() * 60;
-                        }
-
-                        // 天敵靠近時主動追擊
-                        if (playerRole.predators.includes(ent.userData.type) && distToPlayer < 12) {
-                            ent.userData.vx = (player.position.x - ent.position.x) * 0.015;
-                            ent.userData.vz = (player.position.z - ent.position.z) * 0.015;
-                        }
-
-                        ent.position.x += ent.userData.vx;
-                        ent.position.z += ent.userData.vz;
-                        ent.position.x = Math.max(-limit, Math.min(limit, ent.position.x));
-                        ent.position.z = Math.max(-limit, Math.min(limit, ent.position.z));
-                    }
-
-                    // 碰撞檢測
-                    if (distToPlayer < 1.8) {
-                        // 捕食獵物
-                        if (playerRole.prey.includes(ent.userData.type)) {
-                            playSound('eat');
-                            if (ent.userData.type === 'grass') score += 10;
-                            else if (ent.userData.type === 'rabbit') score += 20;
-                            else if (ent.userData.type === 'fox') score += 30;
-
-                            document.getElementById('score').innerText = score;
-                            scene.remove(ent);
-                            entities.splice(i, 1);
-                            spawnEntityRandom(ent.userData.type);
-                        } 
-                        // 被天敵攻擊（若不在無敵時間內）
-                        else if (playerRole.predators.includes(ent.userData.type) && !isInvincible) {
-                            lives--;
-                            updateLivesDisplay();
-                            triggerDamageAlert();
-
-                            // 彈開玩家
-                            player.position.x += (player.position.x - ent.position.x) * 3.5;
-                            player.position.z += (player.position.z - ent.position.z) * 3.5;
-
-                            if (lives <= 0) {
-                                endGame(false);
-                            }
-                        }
-                    }
-                }
-            }
-
-            renderer.render(scene, camera);
-        }
-
-        function onWindowResize() {
-            if (!camera || !renderer) return;
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        }
-
-        window.onload = init3D;
-    </script>
-</body>
-</html>
+            const modal = document.getElementById('game-modal')
