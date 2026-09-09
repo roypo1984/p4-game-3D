@@ -3,12 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>🌿 3D 食物鏈生態生存大冒險 (四大生態自選版)</title>
+    <title>🌿 3D 食物鏈生態生存大冒險 (修復版)</title>
     <!-- Tailwind CSS & Three.js 3D 引擎 -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500;700&display=swap" rel="stylesheet">
     <style>
+        /* 強制隱藏樣式（防止 CDN 延遲導致彈窗無法關閉） */
+        .hidden {
+            display: none !important;
+        }
+
         html, body {
             margin: 0;
             padding: 0;
@@ -150,8 +155,8 @@
     </div>
 
     <!-- 🎮 遊戲選單 / 結算彈窗 (Modal) -->
-    <div id="game-modal" class="absolute inset-0 bg-slate-900/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 z-50">
-        <div class="bg-white border-8 border-teal-400 rounded-3xl p-5 md:p-7 max-w-2xl w-full text-center shadow-2xl max-h-[92vh] flex flex-col justify-between overflow-hidden">
+    <div id="game-modal" class="fixed inset-0 bg-slate-900/85 backdrop-blur-md flex items-center justify-center p-3 md:p-4 z-50">
+        <div class="bg-white border-8 border-teal-400 rounded-3xl p-5 md:p-7 max-w-2xl w-full text-center shadow-2xl max-h-[92vh] flex flex-col justify-between overflow-hidden relative">
             
             <header>
                 <h1 id="modal-title" class="text-2xl md:text-4xl font-black text-teal-800">🌿 3D 食物鏈生態生存大冒險</h1>
@@ -163,8 +168,8 @@
                 <div class="bg-emerald-50 border-4 border-emerald-200 rounded-2xl p-4 md:p-6 shadow-inner">
                     <div class="text-6xl my-2 animate-bounce">🎲</div>
                     <h3 class="text-xl md:text-2xl font-black text-emerald-950">第一次挑戰：生態盲盒大抽取！</h3>
-                    <p class="text-sm md:text-base font-bold text-slate-600 mt-2">
-                        系統將隨機為您挑選一個【生態圈】與【角色】！在 60 秒內盡量吃能吃的生物，並躲避致命天敵！
+                    <p class="text-sm md:text-base font-bold text-slate-600 mt-2 leading-relaxed">
+                        系統將隨機為您挑選一個【生態圈】與【角色】！<br>在 60 秒內盡量吃能吃的生物，並躲避致命天敵！
                     </p>
                 </div>
             </div>
@@ -172,7 +177,7 @@
             <!-- 2. 第二次後解鎖：自選生態與角色介面 -->
             <div id="custom-select-view" class="hidden flex-1 overflow-y-auto custom-scroll pr-1 my-2 text-left">
                 
-                <!-- 上一場成績展示條 (若剛結束一局) -->
+                <!-- 上一場成績展示條 -->
                 <div id="modal-stats" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 mb-3 text-center text-slate-700 font-bold text-base">
                     上一場最終得分：<span id="final-score" class="text-2xl font-black text-amber-600">0</span>
                 </div>
@@ -180,10 +185,10 @@
                 <!-- 生態圈切換 Tabs -->
                 <label class="text-xs md:text-sm font-black text-slate-500 uppercase tracking-wider block mb-1.5">步驟 1：選擇生態圈</label>
                 <div class="grid grid-cols-4 gap-2 mb-4">
-                    <button onclick="selectEcosystem('forest')" id="tab-forest" class="eco-tab bg-emerald-600 text-white font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-emerald-600 transition-all">🌲 森林篇</button>
-                    <button onclick="selectEcosystem('ocean')" id="tab-ocean" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🌊 海洋篇</button>
-                    <button onclick="selectEcosystem('farm')" id="tab-farm" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🌾 田園篇</button>
-                    <button onclick="selectEcosystem('garden')" id="tab-garden" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🍂 花園篇</button>
+                    <button type="button" onclick="selectEcosystem('forest')" id="tab-forest" class="eco-tab bg-teal-600 text-white font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-teal-600 transition-all">🌲 森林篇</button>
+                    <button type="button" onclick="selectEcosystem('ocean')" id="tab-ocean" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🌊 海洋篇</button>
+                    <button type="button" onclick="selectEcosystem('farm')" id="tab-farm" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🌾 田園篇</button>
+                    <button type="button" onclick="selectEcosystem('garden')" id="tab-garden" class="eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all">🍂 花園篇</button>
                 </div>
 
                 <!-- 該生態完整食物鏈一覽展示板 -->
@@ -203,7 +208,7 @@
 
             <!-- 控制按鈕 -->
             <footer class="mt-3">
-                <button id="main-action-btn" onclick="handleMainAction()" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-xl md:text-2xl py-3.5 rounded-2xl shadow-xl transition-all">
+                <button type="button" id="main-action-btn" class="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-black text-xl md:text-2xl py-3.5 rounded-2xl shadow-xl transition-all cursor-pointer">
                     🚀 開始隨機生存挑戰！
                 </button>
                 <div class="flex justify-between items-center text-[11px] md:text-xs text-slate-400 font-bold mt-2 px-1">
@@ -226,38 +231,47 @@
         }, { passive: false });
 
         /* ================= 2. 免載入 Web Audio 音效 ================= */
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let audioCtx = null;
         function playSound(type) {
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
 
-            if (type === 'eat') {
-                osc.frequency.setValueAtTime(400, audioCtx.currentTime);
-                osc.frequency.exponentialRampToValueAtTime(850, audioCtx.currentTime + 0.08);
-                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.08);
-            } else if (type === 'hit') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-                osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.25);
-                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.25);
-            } else if (type === 'win') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
-                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.15);
-                osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.3);
-                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
-                osc.start();
-                osc.stop(audioCtx.currentTime + 0.5);
+                if (type === 'eat') {
+                    osc.frequency.setValueAtTime(400, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(850, audioCtx.currentTime + 0.08);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.08);
+                } else if (type === 'hit') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(40, audioCtx.currentTime + 0.25);
+                    gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.25);
+                } else if (type === 'win') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+                    osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.15);
+                    osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.5);
+                }
+            } catch (e) {
+                console.warn('Audio not allowed yet:', e);
             }
         }
 
@@ -313,13 +327,13 @@
             }
         };
 
-        /* ================= 4. 遊戲核心變數 ================= */
+        /* ================= 4. 遊戲核心狀態變數 ================= */
         let scene, camera, renderer, groundMesh;
         let currentEcoKey = 'forest', currentEco = ECOSYSTEMS.forest;
         let playerRoleKey = 'rabbit', playerRole = ECOSYSTEMS.forest.roles.rabbit;
         let selectedEcoKey = 'forest', selectedRoleKey = 'rabbit';
 
-        let hasPlayedOnce = false; // 是否已玩過一次 (解鎖自選)
+        let hasPlayedOnce = false;
         let entities = [];
         let score = 0, timeLeft = 60, lives = 3, isPlaying = false;
         let timerInterval = null;
@@ -331,46 +345,60 @@
         let cameraShakeIntensity = 0;
 
         const MAP_SIZE = 60;
-        const damageOverlay = document.getElementById('damage-overlay');
-        const damageBanner = document.getElementById('damage-banner');
+        let damageOverlay, damageBanner, gameModal, mainActionBtn;
 
         function init3D() {
-            const container = document.getElementById('game-canvas');
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(currentEco.bgSky);
-            scene.fog = new THREE.Fog(currentEco.bgSky, 30, 75);
+            try {
+                damageOverlay = document.getElementById('damage-overlay');
+                damageBanner = document.getElementById('damage-banner');
+                gameModal = document.getElementById('game-modal');
+                mainActionBtn = document.getElementById('main-action-btn');
 
-            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-            camera.position.set(0, 18, 22);
+                const container = document.getElementById('game-canvas');
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(currentEco.bgSky);
+                scene.fog = new THREE.Fog(currentEco.bgSky, 30, 75);
 
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            container.appendChild(renderer.domElement);
+                camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 18, 22);
 
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
-            scene.add(ambientLight);
+                renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                container.appendChild(renderer.domElement);
 
-            const sunLight = new THREE.DirectionalLight(0xfffaed, 0.85);
-            sunLight.position.set(20, 40, 20);
-            sunLight.castShadow = true;
-            scene.add(sunLight);
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+                scene.add(ambientLight);
 
-            // 地面網格
-            const groundGeo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE);
-            const groundMat = new THREE.MeshLambertMaterial({ color: currentEco.groundColor });
-            groundMesh = new THREE.Mesh(groundGeo, groundMat);
-            groundMesh.rotation.x = -Math.PI / 2;
-            groundMesh.receiveShadow = true;
-            scene.add(groundMesh);
+                const sunLight = new THREE.DirectionalLight(0xfffaed, 0.85);
+                sunLight.position.set(20, 40, 20);
+                sunLight.castShadow = true;
+                scene.add(sunLight);
 
-            createBorders();
+                // 地面網格
+                const groundGeo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE);
+                const groundMat = new THREE.MeshLambertMaterial({ color: currentEco.groundColor });
+                groundMesh = new THREE.Mesh(groundGeo, groundMat);
+                groundMesh.rotation.x = -Math.PI / 2;
+                groundMesh.receiveShadow = true;
+                scene.add(groundMesh);
 
-            window.addEventListener('resize', onWindowResize);
-            setupKeyboardControls();
-            setupDynamicFloatingJoystick();
-            animate();
+                createBorders();
+
+                window.addEventListener('resize', onWindowResize);
+                setupKeyboardControls();
+                setupDynamicFloatingJoystick();
+
+                // 綁定主按鈕點擊事件
+                if (mainActionBtn) {
+                    mainActionBtn.addEventListener('click', handleMainAction);
+                }
+
+                animate();
+            } catch (err) {
+                console.error("Three.js init error:", err);
+            }
         }
 
         function createBorders() {
@@ -399,7 +427,8 @@
             const size = typeInfo.size || 1;
             const color = typeInfo.color || 0xffffff;
 
-            const bodyGeo = (typeInfo.roleText.includes('生產者')) ? new THREE.DodecahedronGeometry(size) : new THREE.SphereGeometry(size, 8, 8);
+            const isProd = typeInfo.roleText.includes('生產者');
+            const bodyGeo = isProd ? new THREE.DodecahedronGeometry(size) : new THREE.SphereGeometry(size, 8, 8);
             const bodyMat = new THREE.MeshLambertMaterial({ color: color, transparent: true, opacity: 1 });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
             body.position.y = size;
@@ -416,6 +445,7 @@
             ctx.fillText(typeInfo.emoji, 64, 64);
 
             const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
             const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
             const sprite = new THREE.Sprite(spriteMat);
             sprite.position.y = size * 2 + 0.8;
@@ -425,7 +455,7 @@
             group.position.set(x, 0, z);
             group.userData = {
                 id: typeInfo.id,
-                isProducer: typeInfo.roleText.includes('生產者'),
+                isProducer: isProd,
                 vx: (Math.random() - 0.5) * 0.08,
                 vz: (Math.random() - 0.5) * 0.08,
                 changeTimer: Math.random() * 60
@@ -444,38 +474,45 @@
             document.querySelectorAll('.eco-tab').forEach(btn => {
                 btn.className = "eco-tab bg-slate-100 text-slate-700 font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-slate-200 transition-all";
             });
-            document.getElementById(`tab-${ecoKey}`).className = "eco-tab bg-teal-600 text-white font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-teal-600 transition-all scale-105";
+            const activeTab = document.getElementById(`tab-${ecoKey}`);
+            if (activeTab) {
+                activeTab.className = "eco-tab bg-teal-600 text-white font-black text-xs md:text-sm py-2 px-1 rounded-xl shadow border-2 border-teal-600 transition-all scale-105";
+            }
 
-            // 渲染食物鏈一覽展示板
+            // 渲染食物鏈結構
             const chainBox = document.getElementById('eco-chain-display');
             const roleList = Object.values(eco.roles);
-            chainBox.innerHTML = `
-                <span>${eco.producer.emoji} ${eco.producer.name}</span> <span class="text-teal-500">➔</span>
-                <span>${roleList[0].emoji} ${roleList[0].name}</span> <span class="text-teal-500">➔</span>
-                <span>${roleList[1].emoji} ${roleList[1].name}</span> <span class="text-teal-500">➔</span>
-                <span>${roleList[2].emoji} ${roleList[2].name}</span>
-            `;
+            if (chainBox) {
+                chainBox.innerHTML = `
+                    <span>${eco.producer.emoji} ${eco.producer.name}</span> <span class="text-teal-500">➔</span>
+                    <span>${roleList[0].emoji} ${roleList[0].name}</span> <span class="text-teal-500">➔</span>
+                    <span>${roleList[1].emoji} ${roleList[1].name}</span> <span class="text-teal-500">➔</span>
+                    <span>${roleList[2].emoji} ${roleList[2].name}</span>
+                `;
+            }
 
             // 渲染 3 隻可選動物卡片
             const grid = document.getElementById('role-selection-grid');
-            grid.innerHTML = "";
-            roleList.forEach((role, idx) => {
-                const card = document.createElement('div');
-                const isSelected = (idx === 0);
-                if (isSelected) selectedRoleKey = role.id;
+            if (grid) {
+                grid.innerHTML = "";
+                roleList.forEach((role, idx) => {
+                    const card = document.createElement('div');
+                    const isSelected = (idx === 0);
+                    if (isSelected) selectedRoleKey = role.id;
 
-                card.id = `role-card-${role.id}`;
-                card.className = `role-choice-card cursor-pointer border-4 rounded-2xl p-2.5 flex flex-col items-center justify-between text-center transition-all ${
-                    isSelected ? 'bg-amber-100 border-amber-400 shadow-md scale-105' : 'bg-white border-slate-200 hover:border-teal-300'
-                }`;
-                card.onclick = () => chooseRole(role.id);
-                card.innerHTML = `
-                    <span class="text-4xl md:text-5xl my-1">${role.emoji}</span>
-                    <h4 class="font-black text-slate-900 text-sm md:text-base">${role.name}</h4>
-                    <span class="text-[10px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full mt-1">${role.roleText}</span>
-                `;
-                grid.appendChild(card);
-            });
+                    card.id = `role-card-${role.id}`;
+                    card.className = `role-choice-card cursor-pointer border-4 rounded-2xl p-2.5 flex flex-col items-center justify-between text-center transition-all ${
+                        isSelected ? 'bg-amber-100 border-amber-400 shadow-md scale-105' : 'bg-white border-slate-200 hover:border-teal-300'
+                    }`;
+                    card.onclick = () => chooseRole(role.id);
+                    card.innerHTML = `
+                        <span class="text-4xl md:text-5xl my-1">${role.emoji}</span>
+                        <h4 class="font-black text-slate-900 text-sm md:text-base">${role.name}</h4>
+                        <span class="text-[10px] font-bold bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full mt-1">${role.roleText}</span>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
         }
 
         function chooseRole(roleId) {
@@ -489,34 +526,37 @@
             }
         }
 
-        // 點擊主動作按鈕（開始遊戲）
         function handleMainAction() {
-            if (!hasPlayedOnce) {
-                // 第一次：隨機生態與角色
-                const ecoKeys = Object.keys(ECOSYSTEMS);
-                currentEcoKey = ecoKeys[Math.floor(Math.random() * ecoKeys.length)];
-                currentEco = ECOSYSTEMS[currentEcoKey];
+            try {
+                if (!hasPlayedOnce) {
+                    const ecoKeys = Object.keys(ECOSYSTEMS);
+                    currentEcoKey = ecoKeys[Math.floor(Math.random() * ecoKeys.length)];
+                    currentEco = ECOSYSTEMS[currentEcoKey];
 
-                const roleKeys = Object.keys(currentEco.roles);
-                playerRoleKey = roleKeys[Math.floor(Math.random() * roleKeys.length)];
-                playerRole = currentEco.roles[playerRoleKey];
-            } else {
-                // 第二次後：依據玩家在 UI 上的自選
-                currentEcoKey = selectedEcoKey;
-                currentEco = ECOSYSTEMS[currentEcoKey];
-                playerRoleKey = selectedRoleKey;
-                playerRole = currentEco.roles[playerRoleKey];
+                    const roleKeys = Object.keys(currentEco.roles);
+                    playerRoleKey = roleKeys[Math.floor(Math.random() * roleKeys.length)];
+                    playerRole = currentEco.roles[playerRoleKey];
+                } else {
+                    currentEcoKey = selectedEcoKey;
+                    currentEco = ECOSYSTEMS[currentEcoKey];
+                    playerRoleKey = selectedRoleKey;
+                    playerRole = currentEco.roles[playerRoleKey];
+                }
+
+                launchGame();
+            } catch (err) {
+                console.error("Game launch error:", err);
             }
-
-            launchGame();
         }
 
         /* ================= 6. 啟動遊戲局 ================= */
         function launchGame() {
             // 切換 3D 環境顏色
-            scene.background.setHex(currentEco.bgSky);
-            scene.fog.color.setHex(currentEco.bgSky);
-            groundMesh.material.color.setHex(currentEco.groundColor);
+            if (scene && groundMesh) {
+                scene.background.setHex(currentEco.bgSky);
+                scene.fog.color.setHex(currentEco.bgSky);
+                groundMesh.material.color.setHex(currentEco.groundColor);
+            }
 
             // 更新 HUD
             document.getElementById('hud-eco-tag').innerText = currentEco.name;
@@ -552,8 +592,13 @@
             damageOverlay.classList.remove('active');
             damageBanner.classList.remove('show');
 
-            document.getElementById('game-modal').classList.add('hidden');
+            // 徹底隱藏 Modal
+            gameModal.classList.add('hidden');
+            gameModal.style.display = 'none';
             isPlaying = true;
+
+            // 嘗試啟動 AudioContext
+            playSound('win');
 
             if (timerInterval) clearInterval(timerInterval);
             timerInterval = setInterval(() => {
@@ -597,27 +642,29 @@
             isPlaying = false;
             clearInterval(timerInterval);
 
-            // 標記已玩過一次，解鎖自選介面！
             hasPlayedOnce = true;
 
-            document.getElementById('dynamic-joystick').style.display = 'none';
+            const joy = document.getElementById('dynamic-joystick');
+            if (joy) joy.style.display = 'none';
             joystickVector = { x: 0, y: 0 };
             damageOverlay.classList.remove('active');
             damageBanner.classList.remove('show');
 
-            const modal = document.getElementById('game-modal');
             const title = document.getElementById('modal-title');
             const subtitle = document.getElementById('modal-subtitle');
             const firstView = document.getElementById('first-time-view');
             const customView = document.getElementById('custom-select-view');
             const stats = document.getElementById('modal-stats');
             const finalScore = document.getElementById('final-score');
-            const mainBtn = document.getElementById('main-action-btn');
 
-            // 切換為自選 UI
             firstView.classList.add('hidden');
+            firstView.style.display = 'none';
+
             customView.classList.remove('hidden');
+            customView.style.display = 'block';
+
             stats.classList.remove('hidden');
+            stats.style.display = 'block';
             finalScore.innerText = score;
 
             if (lives <= 0) {
@@ -630,9 +677,11 @@
                 subtitle.innerText = `恭喜你！在【${currentEco.name}】中扮演【${playerRole.name}】順利維持了大自然平衡！`;
             }
 
-            mainBtn.innerText = "🚀 以自選生態與角色再次挑戰！";
-            selectEcosystem(currentEcoKey); // 刷新自選介面
-            modal.classList.remove('hidden');
+            mainActionBtn.innerText = "🚀 以自選生態與角色再次挑戰！";
+            selectEcosystem(currentEcoKey);
+
+            gameModal.classList.remove('hidden');
+            gameModal.style.display = 'flex';
         }
 
         /* ================= 7. 全螢幕懸浮搖桿 & 控制 ================= */
@@ -701,7 +750,7 @@
             });
         }
 
-        /* ================= 8. 3D 主循環循環 (AI & 捕食) ================= */
+        /* ================= 8. 3D 主循環 (AI & 捕食) ================= */
         function animate() {
             requestAnimationFrame(animate);
 
@@ -719,106 +768,4 @@
 
                 if (moveX !== 0 || moveZ !== 0) {
                     const len = Math.hypot(moveX, moveZ);
-                    player.position.x += (moveX / len) * playerRole.speed;
-                    player.position.z += (moveZ / len) * playerRole.speed;
-                }
-
-                const limit = MAP_SIZE / 2 - 2;
-                player.position.x = Math.max(-limit, Math.min(limit, player.position.x));
-                player.position.z = Math.max(-limit, Math.min(limit, player.position.z));
-
-                if (isInvincible) {
-                    invincibleTimer--;
-                    player.visible = (Math.floor(invincibleTimer / 6) % 2 === 0);
-                    if (invincibleTimer <= 0) {
-                        isInvincible = false;
-                        player.visible = true;
-                    }
-                } else {
-                    player.visible = true;
-                }
-
-                let shakeX = 0, shakeZ = 0;
-                if (cameraShakeIntensity > 0) {
-                    shakeX = (Math.random() - 0.5) * cameraShakeIntensity;
-                    shakeZ = (Math.random() - 0.5) * cameraShakeIntensity;
-                    cameraShakeIntensity *= 0.88;
-                    if (cameraShakeIntensity < 0.01) cameraShakeIntensity = 0;
-                }
-
-                camera.position.x += (player.position.x + shakeX - camera.position.x) * 0.08;
-                camera.position.z += (player.position.z + 18 + shakeZ - camera.position.z) * 0.08;
-                camera.lookAt(player.position.x, 0, player.position.z);
-
-                // AI 行為與碰撞
-                for (let i = entities.length - 1; i >= 0; i--) {
-                    const ent = entities[i];
-                    const distToPlayer = player.position.distanceTo(ent.position);
-
-                    if (!ent.userData.isProducer) {
-                        ent.userData.changeTimer--;
-                        if (ent.userData.changeTimer <= 0) {
-                            ent.userData.vx = (Math.random() - 0.5) * 0.1;
-                            ent.userData.vz = (Math.random() - 0.5) * 0.1;
-                            ent.userData.changeTimer = 60 + Math.random() * 60;
-                        }
-
-                        if (playerRole.predators.includes(ent.userData.id) && distToPlayer < 12) {
-                            ent.userData.vx = (player.position.x - ent.position.x) * 0.015;
-                            ent.userData.vz = (player.position.z - ent.position.z) * 0.015;
-                        }
-
-                        ent.position.x += ent.userData.vx;
-                        ent.position.z += ent.userData.vz;
-                        ent.position.x = Math.max(-limit, Math.min(limit, ent.position.x));
-                        ent.position.z = Math.max(-limit, Math.min(limit, ent.position.z));
-                    }
-
-                    // 碰撞檢測
-                    if (distToPlayer < 1.8) {
-                        // 捕食成功
-                        if (playerRole.prey.includes(ent.userData.id)) {
-                            playSound('eat');
-                            score += (ent.userData.isProducer ? 10 : 25);
-                            document.getElementById('score').innerText = score;
-
-                            // 重新隨機生成被吃掉的物種
-                            const targetTypeInfo = (ent.userData.isProducer) ? currentEco.producer : currentEco.roles[ent.userData.id];
-                            scene.remove(ent);
-                            entities.splice(i, 1);
-                            spawnEntityRandom(targetTypeInfo);
-                        } 
-                        // 被天敵捕食
-                        else if (playerRole.predators.includes(ent.userData.id) && !isInvincible) {
-                            lives--;
-                            updateLivesDisplay();
-                            triggerDamageAlert();
-
-                            player.position.x += (player.position.x - ent.position.x) * 3.5;
-                            player.position.z += (player.position.z - ent.position.z) * 3.5;
-
-                            if (lives <= 0) {
-                                endGame(false);
-                            }
-                        }
-                    }
-                }
-            }
-
-            renderer.render(scene, camera);
-        }
-
-        function onWindowResize() {
-            if (!camera || !renderer) return;
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        }
-
-        window.onload = () => {
-            init3D();
-            selectEcosystem('forest'); // 預先初始化自選菜單
-        };
-    </script>
-</body>
-</html>
+                    player.position.x += (moveX / len) * playerRol
