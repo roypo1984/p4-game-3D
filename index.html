@@ -605,4 +605,220 @@
             damageOverlay.classList.remove('active');
             damageBanner.classList.remove('show');
 
-            const modal = document.getElementById('game-modal')
+            const modal = document.getElementById('game-modal');
+            const title = document.getElementById('modal-title');
+            const subtitle = document.getElementById('modal-subtitle');
+            const firstView = document.getElementById('first-time-view');
+            const customView = document.getElementById('custom-select-view');
+            const stats = document.getElementById('modal-stats');
+            const finalScore = document.getElementById('final-score');
+            const mainBtn = document.getElementById('main-action-btn');
+
+            // 切換為自選 UI
+            firstView.classList.add('hidden');
+            customView.classList.remove('hidden');
+            stats.classList.remove('hidden');
+            finalScore.innerText = score;
+
+            if (lives <= 0) {
+                playSound('hit');
+                title.innerText = "💀 你被天敵吃掉了！";
+                subtitle.innerText = `你在【${currentEco.name}】中扮演【${playerRole.name}】，要小心避開天敵喔！`;
+            } else {
+                playSound('win');
+                title.innerText = "🏆 成功生存 60 秒！";
+                subtitle.innerText = `恭喜你！在【${currentEco.name}】中扮演【${playerRole.name}】順利維持了大自然平衡！`;
+            }
+
+            mainBtn.innerText = "🚀 以自選生態與角色再次挑戰！";
+            selectEcosystem(currentEcoKey); // 刷新自選介面
+            modal.classList.remove('hidden');
+        }
+
+        /* ================= 7. 全螢幕懸浮搖桿 & 控制 ================= */
+        function setupDynamicFloatingJoystick() {
+            const joy = document.getElementById('dynamic-joystick');
+            const knob = document.getElementById('joystick-knob');
+            const maxRadius = 45;
+            let activePointerId = null, startX = 0, startY = 0;
+
+            window.addEventListener('pointerdown', (e) => {
+                if (!isPlaying) return;
+                if (e.target.closest('#game-modal') || e.target.closest('button')) return;
+
+                if (activePointerId === null) {
+                    activePointerId = e.pointerId;
+                    startX = e.clientX;
+                    startY = e.clientY;
+                    joy.style.left = `${startX}px`;
+                    joy.style.top = `${startY}px`;
+                    joy.style.display = 'block';
+                    knob.style.transform = `translate(0px, 0px)`;
+                    joystickVector = { x: 0, y: 0 };
+                }
+            }, { passive: false });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isPlaying || e.pointerId !== activePointerId) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                const dist = Math.hypot(dx, dy);
+                const angle = Math.atan2(dy, dx);
+
+                const clampedDist = Math.min(maxRadius, dist);
+                const kx = Math.cos(angle) * clampedDist;
+                const ky = Math.sin(angle) * clampedDist;
+
+                knob.style.transform = `translate(${kx}px, ${ky}px)`;
+                joystickVector.x = kx / maxRadius;
+                joystickVector.y = ky / maxRadius;
+            }, { passive: false });
+
+            const hideJoystick = (e) => {
+                if (e.pointerId === activePointerId) {
+                    activePointerId = null;
+                    joy.style.display = 'none';
+                    knob.style.transform = `translate(0px, 0px)`;
+                    joystickVector = { x: 0, y: 0 };
+                }
+            };
+            window.addEventListener('pointerup', hideJoystick);
+            window.addEventListener('pointercancel', hideJoystick);
+        }
+
+        function setupKeyboardControls() {
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = true;
+                if (e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = true;
+                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'w' || e.key === 'ArrowUp') keys.w = false;
+                if (e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+                if (e.key === 'a' || e.key === 'ArrowLeft') keys.a = false;
+                if (e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+            });
+        }
+
+        /* ================= 8. 3D 主循環循環 (AI & 捕食) ================= */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (isPlaying && player) {
+                let moveX = 0, moveZ = 0;
+                if (keys.w) moveZ -= 1;
+                if (keys.s) moveZ += 1;
+                if (keys.a) moveX -= 1;
+                if (keys.d) moveX += 1;
+
+                if (joystickVector.x !== 0 || joystickVector.y !== 0) {
+                    moveX = joystickVector.x;
+                    moveZ = joystickVector.y;
+                }
+
+                if (moveX !== 0 || moveZ !== 0) {
+                    const len = Math.hypot(moveX, moveZ);
+                    player.position.x += (moveX / len) * playerRole.speed;
+                    player.position.z += (moveZ / len) * playerRole.speed;
+                }
+
+                const limit = MAP_SIZE / 2 - 2;
+                player.position.x = Math.max(-limit, Math.min(limit, player.position.x));
+                player.position.z = Math.max(-limit, Math.min(limit, player.position.z));
+
+                if (isInvincible) {
+                    invincibleTimer--;
+                    player.visible = (Math.floor(invincibleTimer / 6) % 2 === 0);
+                    if (invincibleTimer <= 0) {
+                        isInvincible = false;
+                        player.visible = true;
+                    }
+                } else {
+                    player.visible = true;
+                }
+
+                let shakeX = 0, shakeZ = 0;
+                if (cameraShakeIntensity > 0) {
+                    shakeX = (Math.random() - 0.5) * cameraShakeIntensity;
+                    shakeZ = (Math.random() - 0.5) * cameraShakeIntensity;
+                    cameraShakeIntensity *= 0.88;
+                    if (cameraShakeIntensity < 0.01) cameraShakeIntensity = 0;
+                }
+
+                camera.position.x += (player.position.x + shakeX - camera.position.x) * 0.08;
+                camera.position.z += (player.position.z + 18 + shakeZ - camera.position.z) * 0.08;
+                camera.lookAt(player.position.x, 0, player.position.z);
+
+                // AI 行為與碰撞
+                for (let i = entities.length - 1; i >= 0; i--) {
+                    const ent = entities[i];
+                    const distToPlayer = player.position.distanceTo(ent.position);
+
+                    if (!ent.userData.isProducer) {
+                        ent.userData.changeTimer--;
+                        if (ent.userData.changeTimer <= 0) {
+                            ent.userData.vx = (Math.random() - 0.5) * 0.1;
+                            ent.userData.vz = (Math.random() - 0.5) * 0.1;
+                            ent.userData.changeTimer = 60 + Math.random() * 60;
+                        }
+
+                        if (playerRole.predators.includes(ent.userData.id) && distToPlayer < 12) {
+                            ent.userData.vx = (player.position.x - ent.position.x) * 0.015;
+                            ent.userData.vz = (player.position.z - ent.position.z) * 0.015;
+                        }
+
+                        ent.position.x += ent.userData.vx;
+                        ent.position.z += ent.userData.vz;
+                        ent.position.x = Math.max(-limit, Math.min(limit, ent.position.x));
+                        ent.position.z = Math.max(-limit, Math.min(limit, ent.position.z));
+                    }
+
+                    // 碰撞檢測
+                    if (distToPlayer < 1.8) {
+                        // 捕食成功
+                        if (playerRole.prey.includes(ent.userData.id)) {
+                            playSound('eat');
+                            score += (ent.userData.isProducer ? 10 : 25);
+                            document.getElementById('score').innerText = score;
+
+                            // 重新隨機生成被吃掉的物種
+                            const targetTypeInfo = (ent.userData.isProducer) ? currentEco.producer : currentEco.roles[ent.userData.id];
+                            scene.remove(ent);
+                            entities.splice(i, 1);
+                            spawnEntityRandom(targetTypeInfo);
+                        } 
+                        // 被天敵捕食
+                        else if (playerRole.predators.includes(ent.userData.id) && !isInvincible) {
+                            lives--;
+                            updateLivesDisplay();
+                            triggerDamageAlert();
+
+                            player.position.x += (player.position.x - ent.position.x) * 3.5;
+                            player.position.z += (player.position.z - ent.position.z) * 3.5;
+
+                            if (lives <= 0) {
+                                endGame(false);
+                            }
+                        }
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.onload = () => {
+            init3D();
+            selectEcosystem('forest'); // 預先初始化自選菜單
+        };
+    </script>
+</body>
+</html>
