@@ -1,0 +1,2391 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>3D 食物鏈生態生存大冒險</title>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
+</script>
+<style>
+  :root{
+    --teal:#0d9488; --teal-d:#0f766e; --ink:#0f172a; --muted:#64748b;
+    --card:rgba(255,255,255,.92); --line:#e2e8f0; --amber:#f59e0b; --rose:#e11d48;
+    --shadow:0 18px 50px rgba(15,23,42,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%; margin:0;}
+  body{
+    font-family:"Segoe UI Rounded","Kiwi Maru","PingFang HK","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+    color:var(--ink); overflow:hidden; overscroll-behavior:none; user-select:none; -webkit-user-select:none;
+    background:linear-gradient(160deg,#ccfbf1 0%,#dbeafe 45%,#fce7f3 100%);
+  }
+  button{font-family:inherit;}
+  #game-canvas{position:fixed; inset:0; touch-action:none;}
+  #game-canvas canvas{display:block; width:100%; height:100%;}
+
+  .screen{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:18px; overflow:auto; z-index:30;}
+  #entry-screen{
+    background:
+      radial-gradient(600px 400px at 12% 12%, rgba(45,212,191,.45), transparent 60%),
+      radial-gradient(700px 460px at 90% 18%, rgba(96,165,250,.45), transparent 62%),
+      radial-gradient(640px 480px at 50% 100%, rgba(244,114,182,.32), transparent 62%),
+      linear-gradient(160deg,#ecfeff,#e0f2fe 45%,#fdf2f8);
+  }
+  .panel{
+    width:min(620px,100%); background:var(--card); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.9); border-radius:30px; padding:clamp(20px,4vw,36px); box-shadow:var(--shadow);
+  }
+  .hero-badge{display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:999px; background:#ccfbf1; color:var(--teal-d); font-weight:800; font-size:13px; letter-spacing:.5px;}
+  h1{margin:12px 0 6px; font-size:clamp(26px,5.2vw,42px); line-height:1.12; letter-spacing:.5px;
+     background:linear-gradient(90deg,#0f766e,#0ea5e9 55%,#ec4899); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .subtitle{margin:0 0 20px; color:var(--muted); font-size:14px; line-height:1.65;}
+  .facts{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; padding:0; list-style:none;}
+  .facts li{font-size:12px; font-weight:700; color:#334155; background:#f1f5f9; border:1px solid var(--line); padding:6px 10px; border-radius:999px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-weight:800; font-size:14px; margin-bottom:6px; color:#1e293b;}
+  select{
+    width:100%; appearance:none; -webkit-appearance:none; font-size:16px; font-weight:700; color:var(--ink);
+    padding:13px 42px 13px 16px; border-radius:16px; border:2px solid var(--line); background:#fff;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 16px center; outline:none; transition:border-color .15s, box-shadow .15s;
+  }
+  select:focus{border-color:#2dd4bf; box-shadow:0 0 0 4px rgba(45,212,191,.22);}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; border:0; cursor:pointer;
+    font-weight:900; font-size:18px; color:#fff; padding:15px 20px; border-radius:18px;
+    background:linear-gradient(135deg,#14b8a6,#0d9488 60%,#0f766e); box-shadow:0 10px 24px rgba(13,148,136,.34);
+    transition:transform .12s ease, box-shadow .12s ease, filter .12s; touch-action:manipulation;
+  }
+  .btn:hover{filter:brightness(1.05);} .btn:active{transform:scale(.97);}
+  .btn:disabled{filter:grayscale(.7) opacity(.55); cursor:not-allowed; box-shadow:none;}
+  .btn.secondary{background:#fff; color:#0f766e; border:2px solid #99f6e4; box-shadow:0 6px 18px rgba(15,23,42,.07);}
+  .btn.amber{background:linear-gradient(135deg,#fbbf24,#f59e0b 60%,#d97706); box-shadow:0 10px 24px rgba(245,158,11,.34);}
+  .btn.ghost{background:#f8fafc; color:#334155; border:2px solid var(--line); box-shadow:none;}
+  .btn.sm{font-size:15px; padding:12px 16px; border-radius:15px;}
+  .actions-row{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;}
+  #entryMsg{min-height:22px; margin:12px 0 0; font-weight:700; font-size:14px; color:var(--rose); text-align:center;}
+  .foot{margin:16px 0 0; font-size:12px; color:#94a3b8; text-align:center; line-height:1.6;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed; inset:0; z-index:10; pointer-events:none; display:none;}
+  #hud.on{display:block;}
+  .hud-top{position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:max(10px,env(safe-area-inset-top)) 12px 0 12px;}
+  .hud-card{background:rgba(15,23,42,.56); color:#fff; border:1px solid rgba(255,255,255,.18); border-radius:18px; padding:10px 14px; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); box-shadow:0 8px 24px rgba(0,0,0,.18);}
+  .hud-left{max-width:min(56vw,520px);}
+  .hud-eco-row{display:flex; align-items:center; gap:8px; font-weight:900; font-size:14px;}
+  #hud-eco-tag{background:rgba(255,255,255,.16); border-radius:999px; padding:2px 10px;}
+  #player-avatar{font-size:22px; line-height:1;}
+  .hud-role{font-weight:900; font-size:16px; margin-top:5px;}
+  .hud-mission{font-size:12.5px; line-height:1.5; margin-top:3px; color:#e2e8f0; font-weight:600;}
+  .hud-right{display:flex; align-items:center; gap:14px; white-space:nowrap; position:relative;}
+  .stat{display:flex; flex-direction:column; align-items:center; line-height:1.1;}
+  .stat-label{font-size:11px; color:#cbd5e1; font-weight:700; letter-spacing:1px;}
+  #score, #timer{font-size:26px; font-weight:900; font-variant-numeric:tabular-nums; color:#fde68a;}
+  #timer{color:#bae6fd;}
+  .hearts{font-size:18px; letter-spacing:1px; font-weight:800;}
+  #score-pop{position:absolute; right:88px; top:34px; font-weight:900; font-size:18px; color:#86efac; opacity:0; pointer-events:none; text-shadow:0 2px 8px rgba(0,0,0,.4);}
+  #score-pop.go{animation:pop .75s ease-out forwards;}
+  @keyframes pop{0%{opacity:0; transform:translateY(6px) scale(.8);} 20%{opacity:1; transform:translateY(0) scale(1.12);} 100%{opacity:0; transform:translateY(-26px) scale(1);}}
+  #damage-overlay{position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .12s; background:radial-gradient(ellipse at center, rgba(225,29,72,0) 45%, rgba(225,29,72,.55) 100%);}
+  #damage-overlay.active{opacity:1;}
+  #damage-banner{position:fixed; left:50%; top:22%; transform:translate(-50%,-10px) scale(.9); opacity:0; pointer-events:none; background:linear-gradient(135deg,#e11d48,#be123c); color:#fff; font-weight:900; font-size:clamp(18px,4vw,26px); padding:12px 26px; border-radius:999px; box-shadow:0 12px 30px rgba(190,18,60,.4); transition:all .18s ease;}
+  #damage-banner.show{opacity:1; transform:translate(-50%,0) scale(1);}
+  #round-toast{position:fixed; left:50%; top:40%; transform:translate(-50%,-50%) scale(.92); opacity:0; pointer-events:none; max-width:92vw; text-align:center; white-space:pre-line;
+    background:rgba(15,23,42,.86); color:#fff; font-weight:900; font-size:clamp(16px,3.4vw,24px); line-height:1.5; padding:16px 26px; border-radius:22px;
+    border:2px solid rgba(253,224,71,.75); box-shadow:0 16px 40px rgba(0,0,0,.35); transition:opacity .25s ease, transform .25s ease;}
+  #round-toast.show{opacity:1; transform:translate(-50%,-50%) scale(1);}
+  #dynamic-joystick{position:fixed; width:112px; height:112px; margin:-56px 0 0 -56px; border-radius:50%; background:rgba(255,255,255,.16); border:2px solid rgba(255,255,255,.65); display:none; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.18); backdrop-filter:blur(4px);}
+  #joystick-knob{position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:rgba(255,255,255,.92); box-shadow:0 4px 12px rgba(0,0,0,.28);}
+  #hud-hint{position:fixed; left:50%; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); background:rgba(15,23,42,.48); color:#f1f5f9; font-size:12px; font-weight:700; padding:7px 14px; border-radius:999px; white-space:nowrap; max-width:94vw; overflow:hidden; text-overflow:ellipsis; pointer-events:none; transition:opacity .8s;}
+  #hud-hint.fade{opacity:0;}
+
+  /* ---------- Modal ---------- */
+  .overlay{position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center; padding:14px; overflow:auto;
+    background:radial-gradient(700px 420px at 15% 10%, rgba(45,212,191,.4), transparent 60%), radial-gradient(700px 460px at 88% 20%, rgba(96,165,250,.42), transparent 62%), linear-gradient(160deg,#ecfeff,#e0f2fe 45%,#fdf2f8);}
+  .overlay.dim{background:rgba(15,23,42,.55); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);}
+  .modal-card{position:relative; width:min(880px,100%); max-height:94vh; overflow:auto; background:rgba(255,255,255,.96); border-radius:28px; box-shadow:var(--shadow); padding:clamp(16px,3.2vw,28px); border:1px solid #fff;}
+  .modal-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:6px;}
+  .modal-title{font-size:clamp(19px,3.6vw,26px); font-weight:900; margin:0;}
+  .modal-sub{font-size:13px; color:var(--muted); margin:4px 0 0; font-weight:600;}
+  .who-pill{display:inline-flex; align-items:center; gap:6px; background:#f0fdfa; border:1.5px solid #99f6e4; color:var(--teal-d); font-weight:900; font-size:13px; padding:5px 12px; border-radius:999px; white-space:nowrap;}
+  .icon-btn{width:36px; height:36px; border-radius:50%; border:0; background:#f1f5f9; color:#475569; font-size:18px; font-weight:900; cursor:pointer; line-height:1;}
+  .icon-btn:hover{background:#e2e8f0;}
+  .section-label{font-size:13px; font-weight:900; color:#334155; margin:16px 0 8px; letter-spacing:.5px;}
+  .eco-tabs{display:grid; grid-template-columns:repeat(6,1fr); gap:8px;}
+  .eco-tab{position:relative; border:2px solid var(--line); background:#f8fafc; color:#334155; border-radius:16px; padding:10px 4px; font-weight:900; font-size:14px; cursor:pointer; text-align:center; transition:all .15s; line-height:1.3;}
+  .eco-tab .tab-emoji{display:block; font-size:22px; margin-bottom:2px;}
+  .eco-tab:hover{border-color:#99f6e4; transform:translateY(-1px);}
+  .eco-tab.active{background:linear-gradient(135deg,#14b8a6,#0d9488); color:#fff; border-color:#0d9488; box-shadow:0 8px 18px rgba(13,148,136,.3); transform:translateY(-2px);}
+  .eco-tab .new-dot{position:absolute; top:-7px; right:-4px; background:linear-gradient(135deg,#fb7185,#e11d48); color:#fff; font-size:9px; font-weight:900; padding:2px 6px; border-radius:999px; letter-spacing:.5px; box-shadow:0 3px 8px rgba(225,29,72,.35);}
+  #eco-chain-display{display:flex; flex-wrap:wrap; align-items:center; gap:6px; background:#f8fafc; border:1px solid var(--line); border-radius:16px; padding:10px 12px; margin-top:12px; font-size:12.5px; font-weight:800; color:#334155;}
+  #eco-chain-display .chain-item{display:inline-flex; align-items:center; gap:4px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:4px 9px;}
+  #eco-chain-display .chain-item.top{background:#fef3c7; border-color:#fcd34d;}
+  #eco-chain-display .chain-arrow{color:#14b8a6; font-weight:900;}
+  #role-selection-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:4px;}
+  .role-choice-card{cursor:pointer; border:3px solid var(--line); border-radius:20px; padding:12px 8px 10px; background:#fff; display:flex; flex-direction:column; align-items:center; text-align:center; transition:all .15s; gap:4px;}
+  .role-choice-card:hover{border-color:#5eead4; transform:translateY(-2px);}
+  .role-choice-card.selected{background:linear-gradient(180deg,#fffbeb,#fef3c7); border-color:#fbbf24; box-shadow:0 10px 22px rgba(245,158,11,.25); transform:translateY(-3px) scale(1.02);}
+  .role-emoji{font-size:38px; line-height:1.15;}
+  .role-name{font-weight:900; font-size:15px; color:#0f172a;}
+  .role-badge{font-size:11px; font-weight:800; color:#0f766e; background:#ccfbf1; border-radius:999px; padding:3px 8px;}
+  .role-tier{font-size:11px; letter-spacing:2px; color:#f59e0b;}
+  .role-prey{font-size:11px; color:#64748b; font-weight:700; min-height:15px;}
+  .modal-foot{display:grid; grid-template-columns:1fr; gap:10px; margin-top:16px;}
+
+  #result-view{text-align:center; padding:6px 2px 2px;}
+  #result-emoji{font-size:68px; line-height:1.1; filter:drop-shadow(0 8px 14px rgba(0,0,0,.15));}
+  #result-title{font-size:clamp(24px,5vw,34px); font-weight:900; margin:6px 0 6px;}
+  #modal-subtitle{font-size:14px; color:var(--muted); margin:0 auto 14px; max-width:560px; line-height:1.65; font-weight:600;}
+  .score-box{display:inline-flex; align-items:baseline; gap:10px; background:linear-gradient(135deg,#ecfdf5,#d1fae5); border:2px solid #6ee7b7; border-radius:22px; padding:10px 26px; margin-bottom:6px;}
+  .score-box span:first-child{font-weight:900; color:#047857; font-size:15px;}
+  #final-score{font-size:46px; font-weight:900; color:#059669; font-variant-numeric:tabular-nums;}
+  #result-actions{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px;}
+  .submit-panel{margin-top:16px; background:#f8fafc; border:1.5px solid var(--line); border-radius:18px; padding:14px; text-align:left;}
+  .submit-title{font-weight:900; font-size:14px; color:#334155; margin-bottom:10px;}
+  .submit-row{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;}
+  .submit-row select{padding:12px 38px 12px 14px;}
+  select:disabled{opacity:.65; background-color:#f1f5f9; color:#475569; cursor:not-allowed;}
+  #submit-status{margin:12px 0 0; font-size:14px; font-weight:800; min-height:20px;}
+  #submit-status.ok{color:#059669;} #submit-status.err{color:var(--rose);} #submit-status.wait{color:#64748b;}
+
+  /* ---------- Board ---------- */
+  #board-screen{background:radial-gradient(700px 420px at 10% 8%, rgba(45,212,191,.36), transparent 60%), linear-gradient(160deg,#ecfeff,#e0f2fe 50%,#fdf2f8); z-index:35;}
+  .board-card{width:min(900px,100%); margin:auto; background:rgba(255,255,255,.95); border-radius:26px; padding:clamp(16px,3vw,26px); box-shadow:var(--shadow);}
+  .board-tabs{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px;}
+  .pill-tab{border:0; cursor:pointer; font-weight:900; font-size:14px; padding:9px 18px; border-radius:999px; background:#f1f5f9; color:#334155;}
+  .pill-tab.active{background:linear-gradient(135deg,#14b8a6,#0d9488); color:#fff; box-shadow:0 6px 16px rgba(13,148,136,.3);}
+  #boardCls{width:auto; min-width:130px; padding:9px 38px 9px 14px; font-size:14px; border-radius:999px;}
+  #boardMsg{font-size:13px; font-weight:700; color:var(--rose); min-height:0; margin:8px 0 0;}
+  #boardWrap{margin-top:10px; border:1px solid var(--line); border-radius:18px; overflow:auto; max-height:56vh; background:#fff;}
+  #boardWrap table{width:100%; border-collapse:collapse; font-size:14px;}
+  #boardWrap th{position:sticky; top:0; background:#f0fdfa; color:#134e4a; text-align:left; padding:10px 8px; font-weight:900; z-index:1; border-bottom:1px solid #ccfbf1;}
+  #boardWrap td{padding:9px 8px; border-bottom:1px solid #f1f5f9; vertical-align:middle;}
+  #boardWrap tr.me td{background:#fef3c7; font-weight:900;}
+  #boardWrap td.rank{text-align:center; font-weight:900;}
+  #boardWrap td.num{text-align:center; font-variant-numeric:tabular-nums;}
+  #boardWrap td.score{text-align:center; color:#059669; font-weight:900; font-size:17px;}
+  #boardWrap .best small{display:block; color:#64748b; font-size:12px;}
+  #boardWrap .empty{padding:26px; text-align:center; color:#64748b; font-weight:700;}
+  .board-foot{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;}
+  .hidden{display:none !important;}
+
+  @media (max-width:720px){
+    .eco-tabs{grid-template-columns:repeat(3,1fr);}
+    #role-selection-grid{grid-template-columns:repeat(2,1fr);}
+    .hud-top{padding:max(8px,env(safe-area-inset-top)) 8px 0 8px; gap:6px;}
+    .hud-left{max-width:47vw; padding:8px 10px;}
+    .hud-role{font-size:13px; margin-top:3px;}
+    .hud-mission{font-size:10.5px; line-height:1.42;}
+    .hud-eco-row{font-size:12px;}
+    .hud-right{gap:8px; padding:7px 10px;}
+    #score,#timer{font-size:20px;}
+    .stat-label{font-size:10px;}
+    .hearts{font-size:12.5px; white-space:normal; max-width:66px; line-height:1.25; text-align:center;}
+    #score-pop{right:66px; font-size:16px;}
+    #hud-hint{font-size:11px;}
+  }
+  @media (max-width:420px){
+    .actions-row,.board-foot,#result-actions{grid-template-columns:1fr;}
+    .hud-role{font-size:14px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="game-canvas"></div>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-card hud-left">
+      <div class="hud-eco-row"><span id="hud-eco-tag"></span><span id="player-avatar"></span></div>
+      <div id="player-role-title" class="hud-role"></div>
+      <div id="player-mission" class="hud-mission"></div>
+    </div>
+    <div class="hud-card hud-right">
+      <div class="stat"><span class="stat-label">分數</span><span id="score">0</span></div>
+      <span id="score-pop"></span>
+      <div class="stat"><span class="stat-label">時間</span><span id="timer">60</span></div>
+      <div id="hearts" class="hearts"></div>
+    </div>
+  </div>
+  <div id="damage-overlay"></div>
+  <div id="damage-banner">哎呀！被天敵咬到了！</div>
+  <div id="round-toast"></div>
+  <div id="dynamic-joystick"><div id="joystick-knob"></div></div>
+  <div id="hud-hint">⌨️ WASD／方向鍵　·　📱 按住畫面任何位置拖動</div>
+</div>
+
+<!-- ================= 報到畫面 ================= -->
+<div id="entry-screen" class="screen">
+  <div class="panel">
+    <span class="hero-badge">🌏 P4 科學科 · 課餘功課</span>
+    <h1>3D 食物鏈<br>生態生存大冒險</h1>
+    <p class="subtitle">揀一個生態圈，化身其中一種動物：食啱嘅獵物、避開你嘅天敵，喺限時 60 秒內生存落嚟！</p>
+    <ul class="facts">
+      <li>🌏 6 大生態場景</li>
+      <li>🦁 38 種生物</li>
+      <li>⛓️ 6–7 層食物鏈</li>
+      <li>⏱️ 每局 60 秒</li>
+    </ul>
+    <button id="startBtn" class="btn" type="button">🚀 開始冒險</button>
+    <div style="margin-top:12px;">
+      <button id="howBtn" class="btn ghost sm" type="button">❓ 玩法說明</button>
+    </div>
+    <p id="entryMsg"></p>
+    <p class="foot">第一關會隨機分配生態圈同動物，之後每一關先可以自己揀。<br>唔使輸入姓名；完局後可選擇填班別同號數提交成績。</p>
+  </div>
+</div>
+
+<!-- ================= 選角／結果 MODAL ================= -->
+<div id="game-modal" class="overlay" style="display:none;">
+  <div class="modal-card">
+    <div id="custom-select-view">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title">揀生態圈同動物</h2>
+          <p class="modal-sub">食物鏈每一層都可以揀：越高層越多獵物，但亦要小心更強嘅天敵！</p>
+        </div>
+        <button id="modal-close-btn" class="icon-btn" type="button" title="取消">✕</button>
+      </div>
+      <div class="section-label">① 選擇生態場景</div>
+      <div id="eco-tabs" class="eco-tabs"></div>
+      <div id="eco-chain-display"></div>
+      <div class="section-label">② 選擇你要扮演嘅動物</div>
+      <div id="role-selection-grid"></div>
+      <div class="modal-foot">
+        <button id="main-action-btn" class="btn" type="button">▶️ 開始遊戲</button>
+      </div>
+    </div>
+
+    <div id="result-view" style="display:none;">
+      <div id="result-emoji">🏆</div>
+      <h2 id="result-title">成功生存 60 秒！</h2>
+      <p id="modal-subtitle"></p>
+      <div class="score-box"><span>本局分數</span><span id="final-score">0</span></div>
+      <div id="result-actions">
+        <button id="again-btn" class="btn amber" type="button">🔁 再玩一局</button>
+        <button id="result-home-btn" class="btn secondary" type="button">🏠 返回報到</button>
+      </div>
+      <div id="submit-panel" class="submit-panel">
+        <div class="submit-title">📊 想提交今局成績？（可選擇填寫，唔填都可以直接再玩）</div>
+        <div class="submit-row">
+          <select id="resCls" aria-label="班別">
+            <option value="">請選擇班別</option>
+            <option value="4A">4A</option>
+            <option value="4B">4B</option>
+            <option value="4C">4C</option>
+            <option value="4D">4D</option>
+          </select>
+          <select id="resNum" aria-label="號數"><option value="">請選擇號數</option></select>
+        </div>
+        <button id="submit-score-btn" class="btn secondary" type="button">📤 提交成績（只記班別同號數）</button>
+      </div>
+      <p id="submit-status"></p>
+      <button id="submit-retry-btn" class="btn ghost sm hidden" type="button" style="margin-top:10px;">🔄 重試提交</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 玩法說明 MODAL ================= -->
+<div id="how-modal" class="overlay dim" style="display:none;">
+  <div class="modal-card" style="width:min(560px,100%);">
+    <div class="modal-head">
+      <h2 class="modal-title">❓ 玩法說明</h2>
+      <button id="how-close-btn" class="icon-btn" type="button">✕</button>
+    </div>
+    <div style="font-size:14px;line-height:1.8;color:#334155;font-weight:600;">
+      <p style="margin:8px 0;">🎮 <b>操作：</b>電腦用 <b>WASD／方向鍵</b>移動；手機或平板<b>按住畫面任何位置</b>再拖動，就會出現虛擬搖桿。</p>
+      <p style="margin:8px 0;">🎯 <b>目標：</b>控制你嘅動物去食任務清單上嘅獵物得分，避開清單上嘅天敵，限時 60 秒。<b>第一關</b>會隨機分配生態圈同動物；完成第一關之後，每一關都可以自己揀生態圈、食物鏈層數同動物。</p>
+      <p style="margin:8px 0;">❤️ <b>生命：</b>除咗頂級消費者外，每種動物有 3 條命，被天敵咬到會扣 1 條命，之後有短暫無敵時間。頂級消費者冇天敵，但速度較慢。</p>
+      <p style="margin:8px 0;">🏃 <b>動物反應：</b>你嘅天敵見到你就會追過嚟咬你（扣 1 條命）；你嘅獵物喺你靠近時就會慢慢掉頭逃走，但佢哋唔夠你快，追貼就食到。</p>
+      <p style="margin:8px 0;">⛓️ <b>食物鏈：</b>每個生態圈有 6 至 7 層（生產者＋5 至 6 級消費者）；海洋同花園最長去到第 7 層。越高層食嘅獵物越大，但亦要避開更高層嘅天敵。食唔同獵物有唔同分數。</p>
+      <p style="margin:8px 0;">📊 <b>提交成績（可選擇）：</b>唔使喺開始前輸入資料。玩完一局之後，想交成績就喺結算畫面揀<b>班別（4A–4D）</b>同<b>號數（1–32）</b>，再按「提交成績」；系統只記班別同號數。唔想交都可以直接按「再玩一局」。</p>
+    </div>
+    <button id="how-ok-btn" class="btn" type="button" style="margin-top:12px;">明白，開始玩！</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   0. 設定與後端（匿名提交：JSONP GET + rid 防重複；只在完局提交時呼叫）
+   ============================================================ */
+const API = "https://script.google.com/macros/s/AKfycbzvwEJ_-yesWnGwEpyQyB_Evr2r-wPZhW-wcP4zx5F-zgNuNUEDIBNYG3yqw_WtTqbu/exec";
+const MAX_SCORE = 5000;
+const MAP_SIZE = 60;
+const LIMIT = MAP_SIZE / 2 - 2; // 活動範圍 ±28
+const ROUND_SECONDS = 60;
+const IS_DEV = new URLSearchParams(location.search).has('dev');
+
+function jsonpOnce(action, params, timeoutMs) {
+  return new Promise(function (resolve, reject) {
+    var cb = "cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+    var url = new URL(API);
+    url.searchParams.set("action", action);
+    url.searchParams.set("callback", cb);
+    Object.keys(params || {}).forEach(function (k) { url.searchParams.set(k, params[k]); });
+    var s = document.createElement("script");
+    var settled = false;
+    var cleanup = function () {
+      clearTimeout(timer);
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+      s.remove();
+    };
+    var timer = setTimeout(function () {
+      if (settled) return; settled = true; cleanup(); reject(new Error("連線逾時，請重試"));
+    }, timeoutMs);
+    window[cb] = function (data) { if (settled) return; settled = true; resolve(data); cleanup(); };
+    s.onerror = function () { if (settled) return; settled = true; cleanup(); reject(new Error("無法連線到伺服器")); };
+    s.onload = function () { if (settled) return; settled = true; cleanup(); reject(new Error("伺服器回應異常：請確認部署的『存取權』為「任何人」")); };
+    s.src = url.toString();
+    document.body.appendChild(s);
+  });
+}
+function api(action, params, opts) {
+  opts = opts || {};
+  var timeoutMs = opts.timeout || 25000;
+  var tries = opts.tries || 3;
+  var run = function (n) {
+    return jsonpOnce(action, params, timeoutMs).catch(function (err) {
+      if (n > 1) return new Promise(function (r) { setTimeout(r, 800 * (tries - n + 1)); }).then(function () { return run(n - 1); });
+      throw err;
+    });
+  };
+  return run(tries);
+}
+
+const $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function hex(n) { return '#' + (n >>> 0).toString(16).padStart(6, '0'); }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerpAngle(a, b, t) { var d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
+
+/* 手勢縮放防護 */
+document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+document.addEventListener('gesturechange', function (e) { e.preventDefault(); });
+document.addEventListener('gestureend', function (e) { e.preventDefault(); });
+
+/* ============================================================
+   1. 音效（Web Audio 合成，免下載）
+   ============================================================ */
+let audioCtx = null;
+function playSound(kind) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime;
+    const tone = function (type, f1, f2, dur, vol, delay, curve) {
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = type;
+      const start = t0 + (delay || 0);
+      osc.frequency.setValueAtTime(f1, start);
+      if (f2 && f2 !== f1) { if (curve === 'exp') osc.frequency.exponentialRampToValueAtTime(Math.max(1, f2), start + dur); else osc.frequency.linearRampToValueAtTime(f2, start + dur); }
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(vol, start + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(start); osc.stop(start + dur + 0.03);
+    };
+    if (kind === 'eat') { tone('triangle', 520, 900, 0.09, 0.22, 0, 'exp'); tone('sine', 780, 1320, 0.08, 0.12, 0.055, 'exp'); }
+    else if (kind === 'hit') { tone('sawtooth', 210, 55, 0.26, 0.3, 0, 'exp'); tone('square', 95, 40, 0.18, 0.12, 0.01, 'exp'); }
+    else if (kind === 'start') { [392, 523.25, 659.25].forEach(function (f, i) { tone('triangle', f, f, 0.16, 0.2, i * 0.09); }); }
+    else if (kind === 'win') { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone('triangle', f, f, 0.22, 0.2, i * 0.11); }); }
+  } catch (e) {}
+}
+
+/* ============================================================
+   2. 生態與物種資料（6 生態 × 5 層 = 30 種生物）
+   ============================================================ */
+const TIER_ROLE_TEXT = { 1: '初級消費者（草食）', 2: '二級消費者（肉食）', 3: '三級消費者', 4: '四級消費者', 5: '五級消費者', 6: '六級消費者' };
+const TIER_SPEED = [0, 14, 13.7, 13.4, 13.1, 12.8, 12.5];
+const TIER_POINTS = [10, 20, 30, 40, 55, 70, 90];
+function prod(o) { return Object.assign({ tier: 0, roleText: '生產者（植物）', points: TIER_POINTS[0], size: 0.68, model: 'grass' }, o); }
+function role(o) { o.roleText = TIER_ROLE_TEXT[o.tier]; o.speed = TIER_SPEED[o.tier]; o.points = TIER_POINTS[o.tier]; return o; }
+
+const RAW_ECOSYSTEMS = {
+  forest: {
+    id: 'forest', tab: '🌲 森林', name: '🌲 森林篇',
+    sky: { top: 0x4f9fe6, horizon: 0xe9f8e6, bottom: 0x8fc792, fog: 0xd6efd9, fogNear: 58, fogFar: 150, sunColor: 0xfff2cc, sunDir: [0.35, 0.55, -0.75], sunStrength: 0.75, hemiSky: 0xcfe8ff, hemiGround: 0x3f7a3f, hemiInt: 1.45, dirColor: 0xfff1cf, dirInt: 2.7 },
+    ground: 0x5cba5e, groundDark: 0x3f9b52, groundLight: 0x86d886, gStyle: 'grass',
+    producer: prod({ id: 'grass', name: '翠綠青草', emoji: '🌿', color: 0x22c55e, color2: 0x86efac, model: 'grass' }),
+    roles: [
+      role({ id: 'rabbit', name: '軟萌白兔', emoji: '🐰', tier: 1, size: 0.85, model: 'rabbit', color: 0xf8fafc, color2: 0xfde2e9, prey: ['grass'] }),
+      role({ id: 'fox', name: '機靈狐狸', emoji: '🦊', tier: 2, size: 1.05, model: 'fox', color: 0xf97316, color2: 0xfff3e0, prey: ['rabbit', 'grass'] }),
+      role({ id: 'wolf', name: '灰影野狼', emoji: '🐺', tier: 3, size: 1.2, model: 'wolf', color: 0x8a96a8, color2: 0xd5dde8, prey: ['fox', 'rabbit'] }),
+      role({ id: 'leopard', name: '斑紋花豹', emoji: '🐆', tier: 4, size: 1.32, model: 'leopard', color: 0xf0a23a, color2: 0xfff1d0, prey: ['wolf', 'fox', 'rabbit'] }),
+      role({ id: 'tiger', name: '威猛老虎', emoji: '🐅', tier: 5, size: 1.5, model: 'tiger', color: 0xf59e0b, color2: 0xfff1d6, prey: ['leopard', 'wolf', 'fox', 'rabbit'] })
+    ]
+  },
+  ocean: {
+    id: 'ocean', tab: '🌊 海洋', name: '🌊 海洋篇',
+    sky: { top: 0x075985, horizon: 0x7dd3fc, bottom: 0x0c4a6e, fog: 0x2fa4c4, fogNear: 55, fogFar: 140, sunColor: 0xbdf3ff, sunDir: [0.2, 0.9, -0.35], sunStrength: 0.6, hemiSky: 0x67e8f9, hemiGround: 0x0b4f6c, hemiInt: 1.55, dirColor: 0xb5f0ff, dirInt: 2.4 },
+    ground: 0xd9c188, groundDark: 0xb89d66, groundLight: 0xf0e0b4, gStyle: 'sand',
+    producer: prod({ id: 'algae', name: '漂浮海藻', emoji: '🟢', color: 0x10b981, color2: 0x6ee7b7, model: 'seaweed' }),
+    roles: [
+      role({ id: 'shrimp', name: '活力小蝦', emoji: '🦐', tier: 1, size: 0.8, model: 'shrimp', color: 0xfb7185, color2: 0xffd0d7, prey: ['algae'] }),
+      role({ id: 'fish', name: '呆萌小魚', emoji: '🐟', tier: 2, size: 1.0, model: 'fish', color: 0x38bdf8, color2: 0xfde68a, prey: ['shrimp', 'algae'] }),
+      role({ id: 'squid', name: '敏捷烏賊', emoji: '🦑', tier: 3, size: 1.18, model: 'squid', color: 0xa78bfa, color2: 0xe9d5ff, prey: ['fish', 'shrimp'] }),
+      role({ id: 'tuna', name: '大眼吞拿魚', emoji: '🐠', tier: 4, size: 1.32, model: 'tuna', color: 0x2563eb, color2: 0xbfdbfe, prey: ['squid', 'fish', 'shrimp'] }),
+      role({ id: 'shark', name: '胖胖鯊魚', emoji: '🦈', tier: 5, size: 1.5, model: 'shark', color: 0x7b8794, color2: 0xeef2f6, prey: ['tuna', 'squid', 'fish', 'shrimp'] }),
+      role({ id: 'orca', name: '深海虎鯨', emoji: '🐋', tier: 6, size: 1.68, model: 'orca', color: 0x1f2937, color2: 0xf8fafc, prey: ['shark', 'tuna', 'squid', 'fish', 'shrimp'] })
+    ]
+  },
+  farm: {
+    id: 'farm', tab: '🌾 田園', name: '🌾 田園篇',
+    sky: { top: 0x4a9ff0, horizon: 0xfff3c4, bottom: 0xd9a04a, fog: 0xfdecc0, fogNear: 58, fogFar: 150, sunColor: 0xfff2cc, sunDir: [0.5, 0.5, -0.7], sunStrength: 0.9, hemiSky: 0xdbeafe, hemiGround: 0x9a5b1f, hemiInt: 1.25, dirColor: 0xfff2cc, dirInt: 2.8 },
+    ground: 0xd9a04a, groundDark: 0xb77c2d, groundLight: 0xf0c56a, gStyle: 'soil',
+    producer: prod({ id: 'corn', name: '金黃玉米', emoji: '🌽', color: 0xfacc15, color2: 0x4d9a3a, model: 'corn', size: 0.72 }),
+    roles: [
+      role({ id: 'mouse', name: '貪吃田鼠', emoji: '🐭', tier: 1, size: 0.8, model: 'mouse', color: 0xa8a29e, color2: 0xf5e6e8, prey: ['corn'] }),
+      role({ id: 'snake', name: '綠紋小蛇', emoji: '🐍', tier: 2, size: 1.02, model: 'snake', color: 0x22c55e, color2: 0xfde68a, prey: ['mouse', 'corn'] }),
+      role({ id: 'cat', name: '獵影野貓', emoji: '🐈', tier: 3, size: 1.15, model: 'cat', color: 0x475569, color2: 0x94a3b8, prey: ['snake', 'mouse'] }),
+      role({ id: 'owl', name: '穀倉貓頭鷹', emoji: '🦉', tier: 4, size: 1.28, model: 'owl', color: 0x8a6a4a, color2: 0xf1e3cf, prey: ['cat', 'snake', 'mouse'] }),
+      role({ id: 'eagle', name: '威武老鷹', emoji: '🦅', tier: 5, size: 1.5, model: 'eagle', color: 0x8b5a2b, color2: 0xf8fafc, prey: ['owl', 'cat', 'snake', 'mouse'] })
+    ]
+  },
+  garden: {
+    id: 'garden', tab: '🍂 花園', name: '🍂 花園篇',
+    sky: { top: 0x6db9f2, horizon: 0xffe4f1, bottom: 0x6fbf86, fog: 0xfbe0ee, fogNear: 58, fogFar: 150, sunColor: 0xfff0f5, sunDir: [0.3, 0.5, -0.8], sunStrength: 0.7, hemiSky: 0xffe4f1, hemiGround: 0x3f8a52, hemiInt: 1.4, dirColor: 0xfff0f5, dirInt: 2.6 },
+    ground: 0x55b06e, groundDark: 0x3e9559, groundLight: 0x93d999, gStyle: 'petal',
+    producer: prod({ id: 'sap', name: '甜美樹汁', emoji: '🌳', color: 0xf472b6, color2: 0xfbbf24, model: 'flower', size: 0.72 }),
+    roles: [
+      role({ id: 'cicada', name: '愛唱歌蟬', emoji: '🐛', tier: 1, size: 0.78, model: 'cicada', color: 0x84cc16, color2: 0xd9f99d, prey: ['sap'] }),
+      role({ id: 'mantis', name: '帥氣螳螂', emoji: '🦗', tier: 2, size: 1.0, model: 'mantis', color: 0x22c55e, color2: 0x86efac, prey: ['cicada', 'sap'] }),
+      role({ id: 'frog', name: '跳跳青蛙', emoji: '🐸', tier: 3, size: 1.15, model: 'frog', color: 0x4ade80, color2: 0xfef3c7, prey: ['mantis', 'cicada'] }),
+      role({ id: 'bird', name: '敏捷黃雀', emoji: '🐦', tier: 4, size: 1.33, model: 'bird', color: 0xfacc15, color2: 0xfef08a, prey: ['frog', 'mantis', 'cicada'] }),
+      role({ id: 'python', name: '花園蟒蛇', emoji: '🐍', tier: 5, size: 1.42, model: 'snake', color: 0x4d7c0f, color2: 0xfde68a, prey: ['bird', 'frog', 'mantis', 'cicada'] }),
+      role({ id: 'owl', name: '夜空貓頭鷹', emoji: '🦉', tier: 6, size: 1.56, model: 'owl', color: 0x7c5a3a, color2: 0xf5e7d0, prey: ['python', 'bird', 'frog', 'mantis', 'cicada'] })
+    ]
+  },
+  savanna: {
+    id: 'savanna', tab: '🦁 草原', name: '🦁 草原篇', isNew: true,
+    sky: { top: 0xd96b2b, horizon: 0xfde3a2, bottom: 0xc98c3c, fog: 0xf6d08e, fogNear: 52, fogFar: 145, sunColor: 0xffcf8a, sunDir: [-0.4, 0.16, -1], sunStrength: 1.5, hemiSky: 0xfde68a, hemiGround: 0x8a5a2b, hemiInt: 1.3, dirColor: 0xffcf8a, dirInt: 3.0 },
+    ground: 0xdeae58, groundDark: 0xc08f3e, groundLight: 0xf0c878, gStyle: 'dry',
+    producer: prod({ id: 'acacia', name: '金合歡葉', emoji: '🍃', color: 0x84a83a, color2: 0xd9c66a, model: 'shrub' }),
+    roles: [
+      role({ id: 'zebra', name: '草原斑馬', emoji: '🦓', tier: 1, size: 1.05, model: 'zebra', color: 0xf8fafc, color2: 0xf1f5f9, prey: ['acacia'] }),
+      role({ id: 'hyena', name: '斑點鬣狗', emoji: '🐕', tier: 2, size: 1.05, model: 'hyena', color: 0xc08a4a, color2: 0xe8cfa3, prey: ['zebra', 'acacia'] }),
+      role({ id: 'cheetah', name: '疾風獵豹', emoji: '🐆', tier: 3, size: 1.16, model: 'cheetah', color: 0xeab338, color2: 0xfff1d0, prey: ['hyena', 'zebra'] }),
+      role({ id: 'wildDog', name: '非洲野犬', emoji: '🐺', tier: 4, size: 1.3, model: 'wildDog', color: 0xd6954a, color2: 0xf5deb8, prey: ['cheetah', 'hyena', 'zebra'] }),
+      role({ id: 'lion', name: '草原獅王', emoji: '🦁', tier: 5, size: 1.55, model: 'lion', color: 0xd99a3d, color2: 0x7c3f12, prey: ['wildDog', 'cheetah', 'hyena', 'zebra'] })
+    ]
+  },
+  polar: {
+    id: 'polar', tab: '❄️ 極地', name: '❄️ 極地篇', isNew: true,
+    sky: { top: 0x3b6ea5, horizon: 0xe6f4ff, bottom: 0xa9c9e6, fog: 0xd9ecfb, fogNear: 52, fogFar: 140, sunColor: 0xffffff, sunDir: [0.25, 0.45, -0.85], sunStrength: 0.5, hemiSky: 0xe0f2fe, hemiGround: 0x93b8d8, hemiInt: 1.6, dirColor: 0xe6f4ff, dirInt: 2.5 },
+    ground: 0xeaf4ff, groundDark: 0xbdd7ee, groundLight: 0xffffff, gStyle: 'snow',
+    producer: prod({ id: 'iceAlgae', name: '冰海嫩藻', emoji: '🌱', color: 0x2dd4bf, color2: 0x99f6e4, model: 'iceAlgae' }),
+    roles: [
+      role({ id: 'krill', name: '冰海磷蝦', emoji: '🦐', tier: 1, size: 0.78, model: 'krill', color: 0xf9a8d4, color2: 0xfbcfe8, prey: ['iceAlgae'] }),
+      role({ id: 'cod', name: '北極鱈魚', emoji: '🐟', tier: 2, size: 0.98, model: 'cod', color: 0x94a3b8, color2: 0xe2e8f0, prey: ['krill', 'iceAlgae'] }),
+      role({ id: 'iceSquid', name: '冰海魷魚', emoji: '🦑', tier: 3, size: 1.28, model: 'squid', color: 0xf0abfc, color2: 0xfae8ff, prey: ['cod', 'krill'] }),
+      role({ id: 'seal', name: '環紋海豹', emoji: '🦭', tier: 4, size: 1.4, model: 'seal', color: 0x9aa8b8, color2: 0xe2e8f0, prey: ['iceSquid', 'cod', 'krill'] }),
+      role({ id: 'polarBear', name: '雪原北極熊', emoji: '🐻‍❄️', tier: 5, size: 1.6, model: 'polarBear', color: 0xf1f5f9, color2: 0xdbe7f2, prey: ['seal', 'iceSquid', 'cod', 'krill'] })
+    ]
+  }
+};
+
+const ECOSYSTEMS = {};
+Object.keys(RAW_ECOSYSTEMS).forEach(function (k) {
+  const eco = RAW_ECOSYSTEMS[k];
+  eco.byId = {};
+  eco.byId[eco.producer.id] = eco.producer;
+  eco.roles.forEach(function (r) { r.eco = eco; eco.byId[r.id] = r; });
+  eco.roles.forEach(function (r) {
+    r.predators = eco.roles.filter(function (o) { return o.prey.indexOf(r.id) >= 0; }).map(function (o) { return o.id; });
+  });
+  ECOSYSTEMS[k] = eco;
+});
+const ECO_KEYS = Object.keys(ECOSYSTEMS);
+
+function missionOf(r, eco) {
+  const label = function (id) { const x = eco.byId[id]; return x.emoji + ' ' + x.name + ' (+' + x.points + '分)'; };
+  let s = '🎯 吃 ' + r.prey.map(label).join('、');
+  s += r.predators.length ? ' ｜ ⚠️ 躲避 ' + r.predators.map(function (id) { const x = eco.byId[id]; return x.emoji + ' ' + x.name; }).join('、') : ' ｜ 👑 頂級消費者，無天敵！';
+  return s;
+}
+
+/* ============================================================
+   3. 3D 基礎：場景、天空、燈光、材質、模型零件
+   ============================================================ */
+let scene, camera, renderer, skyDome, skyUniforms, hemiLight, sunLight, clock;
+let camScale = 1;
+
+const GEO = {
+  ico: new THREE.IcosahedronGeometry(1, 1),
+  ico0: new THREE.IcosahedronGeometry(1, 0),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  cone: new THREE.ConeGeometry(1, 1, 7),
+  cone4: new THREE.ConeGeometry(1, 1, 4),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
+  cyl6: new THREE.CylinderGeometry(1, 1, 1, 6),
+  oct: new THREE.OctahedronGeometry(1, 0),
+  dodec: new THREE.DodecahedronGeometry(1, 0)
+};
+
+const _mats = {};
+function getMat(color, emissive, opacity, ei) {
+  const key = color + '|' + (emissive || 0) + '|' + (opacity == null ? 1 : opacity) + '|' + (ei == null ? '' : ei);
+  if (!_mats[key]) {
+    const m = new THREE.MeshStandardMaterial({ color: color, flatShading: true, roughness: 0.82, metalness: 0.02 });
+    if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = ei == null ? 0.7 : ei; }
+    if (opacity != null && opacity < 1) { m.transparent = true; m.opacity = opacity; m.depthWrite = false; }
+    _mats[key] = m;
+  }
+  return _mats[key];
+}
+function part(parent, shape, color, sx, sy, sz, x, y, z, rx, ry, rz, extra) {
+  const e = extra || {};
+  const m = new THREE.Mesh(GEO[shape], getMat(color, e.emissive, e.opacity, e.ei));
+  m.scale.set(sx, sy, sz);
+  m.position.set(x || 0, y || 0, z || 0);
+  m.rotation.set(rx || 0, ry || 0, rz || 0);
+  if (e.shadow !== false) m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+function dot(parent, color, sx, sy, sz, x, y, z, shape, extra) {
+  return part(parent, shape || 'ico0', color, sx, sy, sz, x, y, z, 0, 0, 0, Object.assign({ shadow: false }, extra || {}));
+}
+
+let _dotTex = null;
+function dotTexture() {
+  if (_dotTex) return _dotTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,.85)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  _dotTex = new THREE.CanvasTexture(c);
+  return _dotTex;
+}
+
+/* ============================================================
+   4. 低多邊形動物模型（全部由程式生成，無外部素材）
+   ============================================================ */
+function eyePair(parent, hs, y, z, spread, size, color) {
+  const c = color || 0x1b1b1f;
+  dot(parent, c, size, size * 1.15, size * 0.75, -spread, y, z);
+  dot(parent, c, size, size * 1.15, size * 0.75, spread, y, z);
+  dot(parent, 0xffffff, size * 0.3, size * 0.3, size * 0.25, -spread + size * 0.35, y + size * 0.4, z + size * 0.4);
+  dot(parent, 0xffffff, size * 0.3, size * 0.3, size * 0.25, spread + size * 0.35, y + size * 0.4, z + size * 0.4);
+}
+
+/* 通用四足動物 */
+function buildQuad(t, cfg) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xfff7ea, dark = 0x232323;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const hop = !!cfg.hop;
+  const bw = (cfg.bw != null ? cfg.bw : 0.56) * s, bh = (cfg.bh != null ? cfg.bh : 0.48) * s, bl = (cfg.bl != null ? cfg.bl : 0.78) * s;
+  const by = (cfg.bodyY != null ? cfg.bodyY : 0.78) * s;
+  part(rig, 'ico', c1, bw, bh, bl, 0, by, 0);
+  if (cfg.belly !== false) part(rig, 'ico', c2, bw * 0.72, bh * 0.6, bl * 0.66, 0, by - bh * 0.34, bl * 0.12);
+
+  // 四條腿（pivot 在髖部）
+  const legs = [];
+  const lx = (cfg.lx != null ? cfg.lx : 0.3) * s, lz = (cfg.lz != null ? cfg.lz : 0.36) * s;
+  const legLen = (cfg.legLen != null ? cfg.legLen : 0.6) * s, legW = (cfg.legW != null ? cfg.legW : 0.14) * s;
+  const hipY = (cfg.hipY != null ? cfg.hipY : (by - bh * 0.55));
+  const legColor = cfg.legColor != null ? cfg.legColor : c1;
+  [[-lx, lz], [lx, lz], [-lx, -lz], [lx, -lz]].forEach(function (p) {
+    const piv = new THREE.Group(); piv.position.set(p[0], hipY, p[1]); rig.add(piv);
+    part(piv, 'box', legColor, legW, legLen, legW * 1.05, 0, -legLen / 2, 0);
+    if (cfg.feet != null) part(piv, 'box', cfg.feet, legW * 1.16, legW * 0.5, legW * 1.4, 0, -legLen + legW * 0.12, legW * 0.22, 0, 0, 0, { shadow: false });
+    legs.push(piv);
+  });
+
+  // 頭
+  const head = new THREE.Group();
+  head.position.set(0, (cfg.headY != null ? cfg.headY : 1.22) * s, (cfg.headZ != null ? cfg.headZ : 0.66) * s);
+  rig.add(head);
+  const hs = (cfg.headS != null ? cfg.headS : 0.4) * s;
+  part(head, 'ico', cfg.headColor != null ? cfg.headColor : c1, hs, hs * 0.94, hs, 0, 0, 0);
+  part(head, 'ico', cfg.muzzle != null ? cfg.muzzle : c2, hs * 0.56, hs * 0.42, hs * 0.55, 0, -hs * 0.28, hs * 0.78);
+  dot(head, dark, hs * 0.16, hs * 0.12, hs * 0.13, 0, -hs * 0.18, hs * 1.18);
+  eyePair(head, hs, hs * 0.16, hs * 0.72, hs * 0.45, hs * 0.15);
+
+  const earColor = cfg.earColor != null ? cfg.earColor : c1;
+  if (cfg.ears === 'long') {
+    [-1, 1].forEach(function (sd) {
+      part(head, 'cone', earColor, hs * 0.22, hs * 1.2, hs * 0.16, sd * hs * 0.4, hs * 1.05, -hs * 0.05, -0.18, 0, sd * -0.12);
+      part(head, 'cone', 0xffb3c6, hs * 0.11, hs * 0.82, hs * 0.06, sd * hs * 0.4, hs * 0.98, hs * 0.04, -0.18, 0, sd * -0.12, { shadow: false });
+    });
+  } else if (cfg.ears === 'pointy') {
+    [-1, 1].forEach(function (sd) { part(head, 'cone', earColor, hs * 0.28, hs * 0.52, hs * 0.2, sd * hs * 0.5, hs * 0.98, -hs * 0.12, 0, 0, sd * -0.22); });
+  } else if (cfg.ears === 'round') {
+    [-1, 1].forEach(function (sd) { part(head, 'ico', earColor, hs * 0.27, hs * 0.27, hs * 0.14, sd * hs * 0.58, hs * 0.82, -hs * 0.05); });
+  } else if (cfg.ears === 'roundmouse') {
+    [-1, 1].forEach(function (sd) {
+      part(head, 'ico', earColor, hs * 0.52, hs * 0.52, hs * 0.16, sd * hs * 0.72, hs * 0.75, -hs * 0.06);
+      dot(head, 0xffb3c6, hs * 0.32, hs * 0.32, hs * 0.1, sd * hs * 0.72, hs * 0.75, hs * 0.035);
+    });
+  }
+  if (cfg.mane != null) part(head, 'ico', cfg.mane, hs * 1.4, hs * 1.32, hs * 0.95, 0, -hs * 0.02, -hs * 0.24);
+  if (cfg.forehead != null) dot(head, cfg.forehead, hs * 0.26, hs * 0.1, hs * 0.2, 0, hs * 0.82, hs * 0.35, 'ico');
+
+  // 條紋（老虎、斑馬）
+  if (cfg.stripes != null) {
+    const sc = cfg.stripes;
+    for (let i = 0; i < 5; i++) {
+      const z = (-0.42 + i * 0.23) * bl;
+      part(rig, 'box', sc, bw * (1.06 - Math.abs(i - 2) * 0.07), bh * 0.15, bl * 0.075, 0, by + bh * 0.8, z, 0, 0, 0, { shadow: false });
+      part(rig, 'box', sc, bw * 1.03, bh * 0.15, bl * 0.07, 0, by + bh * 0.08, z + bl * 0.04, 0, 0, 0, { shadow: false });
+    }
+    for (let i = -1; i <= 1; i++) part(head, 'box', sc, hs * 0.08, hs * 0.14, hs * 0.92, i * hs * 0.36, hs * 0.88, 0, 0, 0, 0, { shadow: false });
+    part(rig, 'box', sc, bw * 0.62, bh * 0.12, bl * 0.3, 0, by + bh * 0.86, bl * 0.36, 0.28, 0, 0, { shadow: false });
+  }
+  // 斑點（獵豹、鬣狗）
+  if (cfg.spots != null) {
+    const rng = mulberry32(7);
+    for (let i = 0; i < 14; i++) {
+      const ang = rng() * Math.PI * 2, v = rng() * 0.6;
+      const x = Math.cos(ang) * bw * 0.94 * Math.sqrt(1 - v * 0.2);
+      const y = by + Math.sin(ang) * bh * 0.94;
+      const z = (rng() - 0.5) * bl * 1.5;
+      if (y < by + bh * 0.15) continue;
+      dot(rig, cfg.spots, bl * 0.075, bl * 0.075, bl * 0.075, x * 0.95, y, z);
+    }
+  }
+  // 頸鬃（斑馬）
+  if (cfg.neckMane != null) {
+    for (let i = 0; i < 4; i++) part(rig, 'cone', cfg.neckMane, 0.08 * s, 0.28 * s, 0.06 * s, 0, (1.02 + i * 0.07) * s, (0.26 + i * 0.1) * s, -0.35, 0, 0, { shadow: false });
+  }
+
+  // 尾巴
+  const tailPiv = new THREE.Group();
+  tailPiv.position.set(0, (cfg.tailY != null ? cfg.tailY : 0.9) * s, -bl * 0.88);
+  rig.add(tailPiv);
+  const ts = s * (cfg.tailScale != null ? cfg.tailScale : 1);
+  const tailC = cfg.tailColor != null ? cfg.tailColor : c1;
+  if (cfg.tail === 'puff') part(tailPiv, 'ico', tailC, 0.24 * ts, 0.24 * ts, 0.24 * ts, 0, 0.05 * ts, -0.12 * ts);
+  else if (cfg.tail === 'bushy') {
+    part(tailPiv, 'ico', tailC, 0.3 * ts, 0.3 * ts, 0.62 * ts, 0, 0.14 * ts, -0.3 * ts, -0.4, 0, 0);
+    part(tailPiv, 'ico', c2, 0.21 * ts, 0.21 * ts, 0.3 * ts, 0, 0.36 * ts, -0.66 * ts, -0.4, 0, 0);
+  } else if (cfg.tail === 'tuft') {
+    // 由尾 pivot 向後上方彎起：一段圓柱 + 連接喺末端嘅毛簇
+    const L = 0.88 * ts;
+    part(tailPiv, 'cyl', tailC, 0.075 * ts, L, 0.075 * ts, 0, L * 0.5 * 0.582, -L * 0.5 * 0.813, -0.95, 0, 0);
+    part(tailPiv, 'cone', cfg.tailTip != null ? cfg.tailTip : c1, 0.18 * ts, 0.4 * ts, 0.18 * ts, 0, L * 0.582 + 0.2 * 0.582 * ts, -L * 0.813 - 0.2 * 0.813 * ts, -0.95, 0, 0);
+  } else if (cfg.tail === 'long') {
+    // 兩段相連嘅彎尾：先向上，再向後彎，末端圓球貼實第二段終點
+    const L = 0.55 * ts;
+    part(tailPiv, 'cyl', tailC, 0.085 * ts, L, 0.085 * ts, 0, 0.5 * L * 0.9, -0.5 * L * 0.435, -0.45, 0, 0);
+    const ay = L * 0.9, az = -L * 0.435;
+    part(tailPiv, 'cyl', tailC, 0.075 * ts, L, 0.075 * ts, 0, ay + 0.5 * L * 0.4536, az - 0.5 * L * 0.8912, -1.1, 0, 0);
+    part(tailPiv, 'ico', tailC, 0.14 * ts, 0.14 * ts, 0.16 * ts, 0, ay + L * 0.4536, az - L * 0.8912, 0, 0, 0);
+  } else if (cfg.tail === 'thin') {
+    const L = 0.95 * ts;
+    part(tailPiv, 'cyl', 0xe8a0a8, 0.045 * ts, L, 0.045 * ts, 0, L * 0.5 * 0.287, -L * 0.5 * 0.958, -1.28, 0, 0);
+  }
+  if (cfg.stripes != null && cfg.tail === 'tuft') {
+    for (let i = 0; i < 3; i++) {
+      const f = 0.28 + i * 0.27;
+      part(tailPiv, 'box', cfg.stripes, 0.17 * ts, 0.08 * ts, 0.17 * ts, 0, f * 0.512 * ts, -f * 0.715 * ts, -0.95, 0, 0, { shadow: false });
+    }
+  }
+  if (cfg.spots != null && cfg.tail === 'long') {
+    const pts = [[-0.07, 0.188, -0.091], [0.07, 0.396, -0.191], [-0.07, 0.59, -0.425], [0.07, 0.695, -0.631]];
+    pts.forEach(function (p) { dot(tailPiv, cfg.spots, 0.085 * ts, 0.085 * ts, 0.085 * ts, p[0] * ts, p[1] * ts, p[2] * ts); });
+  }
+  return { root: root, anim: { kind: hop ? 'hop' : 'quad', rig: rig, legs: legs, tail: tailPiv, head: head } };
+}
+
+/* 通用魚（含鱈魚） */
+function buildFish(t, cfg) {
+  cfg = cfg || {};
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xffffff;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cy = (cfg.cy != null ? cfg.cy : 0.82) * s;
+  part(rig, 'ico', c1, 0.34 * s, 0.48 * s, 0.72 * s, 0, cy, 0);
+  part(rig, 'ico', c2, 0.27 * s, 0.3 * s, 0.52 * s, 0, cy - 0.16 * s, 0.08 * s);
+  if (cfg.bands) {
+    [-0.18, 0.2].forEach(function (z) { part(rig, 'ico', 0xffffff, 0.352 * s, 0.492 * s, 0.09 * s, 0, cy, z * s, 0, 0, 0, { shadow: false }); });
+  }
+  if (cfg.spots) {
+    const rng = mulberry32(31);
+    for (let i = 0; i < 7; i++) { const a = rng() * Math.PI; dot(rig, cfg.spots, 0.05 * s, 0.05 * s, 0.05 * s, Math.cos(a) * 0.26 * s, cy + Math.sin(a) * 0.32 * s, (rng() - 0.5) * 0.8 * s); }
+  }
+  const tail = new THREE.Group(); tail.position.set(0, cy, -0.6 * s); rig.add(tail);
+  part(tail, 'oct', c2, 0.1 * s, 0.52 * s, 0.44 * s, 0, 0, -0.22 * s);
+  if (cfg.fins !== false) {
+    part(rig, 'cone', c2, 0.09 * s, 0.38 * s, 0.34 * s, 0, cy + 0.5 * s, -0.08 * s, -0.35, 0, 0);
+    part(rig, 'cone', c2, 0.32 * s, 0.08 * s, 0.22 * s, -0.36 * s, cy - 0.1 * s, 0.2 * s, 0, 0, 0.5);
+    part(rig, 'cone', c2, 0.32 * s, 0.08 * s, 0.22 * s, 0.36 * s, cy - 0.1 * s, 0.2 * s, 0, 0, -0.5);
+  }
+  // 眼睛
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'ico0', 0xffffff, 0.1 * s, 0.12 * s, 0.1 * s, sd * 0.27 * s, cy + 0.1 * s, 0.5 * s, 0, 0, 0, { shadow: false });
+    dot(rig, 0x1b1b1f, 0.06 * s, 0.075 * s, 0.06 * s, sd * 0.32 * s, cy + 0.1 * s, 0.53 * s);
+  });
+  part(rig, 'box', 0x1b1b1f, 0.2 * s, 0.025 * s, 0.2 * s, 0, cy - 0.16 * s, 0.62 * s, 0, 0, 0, { shadow: false });
+  return { root: root, anim: { kind: 'fish', rig: rig, tail: tail } };
+}
+
+function buildShark(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xeef2f6;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cy = 0.85 * s;
+  part(rig, 'ico', c1, 0.52 * s, 0.6 * s, 1.05 * s, 0, cy, 0);
+  part(rig, 'ico', c2, 0.43 * s, 0.38 * s, 0.86 * s, 0, cy - 0.2 * s, 0.1 * s);
+  part(rig, 'ico', c1, 0.34 * s, 0.3 * s, 0.42 * s, 0, cy, 0.94 * s);
+  part(rig, 'cone', c1, 0.13 * s, 0.78 * s, 0.52 * s, 0, cy + 0.86 * s, -0.05 * s, -0.28, 0, 0);
+  part(rig, 'cone', c1, 0.62 * s, 0.1 * s, 0.38 * s, -0.56 * s, cy - 0.16 * s, 0.24 * s, 0, 0, 0.42);
+  part(rig, 'cone', c1, 0.62 * s, 0.1 * s, 0.38 * s, 0.56 * s, cy - 0.16 * s, 0.24 * s, 0, 0, -0.42);
+  [-1, 0, 1].forEach(function (i) { part(rig, 'box', 0x475569, 0.03 * s, 0.22 * s, 0.05 * s, i * 0.14 * s, cy + 0.1 * s, -0.55 * s + Math.abs(i) * 0.2, 0, 0, 0, { shadow: false }); });
+  part(rig, 'box', 0x1b1b1f, 0.42 * s, 0.1 * s, 0.12 * s, 0, cy - 0.24 * s, 1.16 * s, 0.1, 0, 0, { shadow: false });
+  part(rig, 'box', 0xffffff, 0.36 * s, 0.045 * s, 0.08 * s, 0, cy - 0.19 * s, 1.19 * s, 0.1, 0, 0, { shadow: false });
+  const tail = new THREE.Group(); tail.position.set(0, cy, -1.0 * s); rig.add(tail);
+  part(tail, 'cone', c1, 0.16 * s, 0.95 * s, 0.34 * s, 0, 0.36 * s, -0.32 * s, -0.55, 0, 0);
+  part(tail, 'cone', c1, 0.14 * s, 0.55 * s, 0.28 * s, 0, -0.24 * s, -0.24 * s, -0.9 - Math.PI, 0, 0);
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'ico0', 0xffffff, 0.1 * s, 0.12 * s, 0.1 * s, sd * 0.34 * s, cy + 0.14 * s, 0.76 * s, 0, 0, 0, { shadow: false });
+    dot(rig, 0x1b1b1f, 0.065 * s, 0.08 * s, 0.065 * s, sd * 0.39 * s, cy + 0.14 * s, 0.79 * s);
+  });
+  return { root: root, anim: { kind: 'fish', rig: rig, tail: tail, big: true } };
+}
+
+function buildSquid(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xe9d5ff;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cy = 0.85 * s;
+  part(rig, 'cone', c1, 0.5 * s, 1.25 * s, 0.5 * s, 0, cy, -0.5 * s, -Math.PI / 2, 0, 0);
+  part(rig, 'ico', c2, 0.28 * s, 0.12 * s, 0.4 * s, -0.36 * s, cy, -1.0 * s, 0, 0, -0.3);
+  part(rig, 'ico', c2, 0.28 * s, 0.12 * s, 0.4 * s, 0.36 * s, cy, -1.0 * s, 0, 0, 0.3);
+  part(rig, 'ico', c1, 0.42 * s, 0.4 * s, 0.42 * s, 0, cy, 0.3 * s);
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'ico', 0xffffff, 0.15 * s, 0.16 * s, 0.15 * s, sd * 0.26 * s, cy + 0.06 * s, 0.52 * s, 0, 0, 0, { shadow: false });
+    dot(rig, 0x1b1b1f, 0.08 * s, 0.09 * s, 0.08 * s, sd * 0.33 * s, cy + 0.06 * s, 0.56 * s);
+  });
+  const arms = [];
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const ox = Math.cos(a) * 0.2 * s, oy = cy - Math.sin(a) * 0.16 * s;
+    const arm = new THREE.Group(); arm.position.set(ox, oy, 0.62 * s); rig.add(arm);
+    part(arm, 'cone', i % 2 ? c2 : c1, 0.085 * s, (0.6 + (i % 3) * 0.12) * s, 0.085 * s, 0, 0, 0.3 * s, Math.PI / 2, 0, 0);
+    arms.push(arm);
+  }
+  return { root: root, anim: { kind: 'squid', rig: rig, arms: arms } };
+}
+
+function buildShrimp(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xffd0d7;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const segs = [[0, 0.62, 0.34, 0.32], [0, 0.66, 0.06, 0.3], [0, 0.62, -0.22, 0.26], [0, 0.56, -0.46, 0.22]];
+  segs.forEach(function (p, i) { part(rig, 'ico', i === 3 ? c2 : c1, p[3] * s, p[3] * s, 0.3 * s, p[0], p[1] * s, p[2] * s, -0.15 * i, 0, 0); });
+  part(rig, 'ico', c1, 0.4 * s, 0.38 * s, 0.4 * s, 0, 0.7 * s, 0.5 * s);
+  part(rig, 'cone', c1, 0.09 * s, 0.5 * s, 0.09 * s, 0, 0.76 * s, 0.9 * s, Math.PI / 2, 0, 0);
+  eyePair(rig, 0.4 * s, 0.86 * s, 0.66 * s, 0.17 * s, 0.075 * s);
+  // 長觸鬚
+  part(rig, 'cyl', 0xd97757, 0.022 * s, 0.9 * s, 0.022 * s, -0.14 * s, 0.92 * s, 1.0 * s, 1.05, 0, 0.25, { shadow: false });
+  part(rig, 'cyl', 0xd97757, 0.022 * s, 0.9 * s, 0.022 * s, 0.14 * s, 0.92 * s, 1.0 * s, 1.05, 0, -0.25, { shadow: false });
+  // 尾扇
+  const tail = new THREE.Group(); tail.position.set(0, 0.54 * s, -0.62 * s); rig.add(tail);
+  for (let i = -1; i <= 1; i++) part(tail, 'cone', c2, 0.14 * s, 0.36 * s, 0.05 * s, i * 0.12 * s, 0.04 * s, -0.16 * s, -2.0, i * 0.5, 0, { shadow: false });
+  // 腳
+  for (let i = 0; i < 4; i++) {
+    part(rig, 'box', c2, 0.035 * s, 0.24 * s, 0.035 * s, 0.16 * s, 0.42 * s, 0.3 * s - i * 0.14 * s, 0, 0, -0.5, { shadow: false });
+    part(rig, 'box', c2, 0.035 * s, 0.24 * s, 0.035 * s, -0.16 * s, 0.42 * s, 0.3 * s - i * 0.14 * s, 0, 0, 0.5, { shadow: false });
+  }
+  return { root: root, anim: { kind: 'shrimp', rig: rig, tail: tail } };
+}
+
+function buildSeal(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xe2e8f0;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'ico', c1, 0.62 * s, 0.44 * s, 0.96 * s, 0, 0.44 * s, 0);
+  part(rig, 'ico', c2, 0.46 * s, 0.3 * s, 0.68 * s, 0, 0.32 * s, 0.1 * s);
+  const head = new THREE.Group(); head.position.set(0, 0.82 * s, 0.84 * s); rig.add(head);
+  part(head, 'ico', c1, 0.4 * s, 0.38 * s, 0.4 * s, 0, 0, 0);
+  part(head, 'ico', c2, 0.25 * s, 0.2 * s, 0.26 * s, 0, -0.06 * s, 0.32 * s);
+  dot(head, 0x1b1b1f, 0.1 * s, 0.08 * s, 0.07 * s, 0, 0.02 * s, 0.5 * s);
+  eyePair(head, 0.4 * s, 0.08 * s, 0.26 * s, 0.21 * s, 0.075 * s);
+  part(head, 'box', 0x1b1b1f, 0.05 * s, 0.015 * s, 0.05 * s, 0.12 * s, 0.14 * s, 0.42 * s, 0, 0, 0, { shadow: false });
+  part(head, 'box', 0x1b1b1f, 0.05 * s, 0.015 * s, 0.05 * s, -0.12 * s, 0.14 * s, 0.42 * s, 0, 0, 0, { shadow: false });
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'cone', c1, 0.24 * s, 0.5 * s, 0.1 * s, sd * 0.56 * s, 0.22 * s, 0.34 * s, 0, sd * 0.6, sd * 1.15);
+  });
+  const tail = new THREE.Group(); tail.position.set(0, 0.36 * s, -0.88 * s); rig.add(tail);
+  [-1, 1].forEach(function (sd) { part(tail, 'cone', c1, 0.26 * s, 0.52 * s, 0.08 * s, sd * 0.16 * s, 0.02 * s, -0.2 * s, -1.9, 0, sd * 0.35); });
+  // 環紋
+  [[-0.2, 0.76, 0.16], [0.18, 0.78, -0.1], [-0.06, 0.8, -0.42]].forEach(function (p) { dot(rig, 0x64748b, 0.14 * s, 0.04 * s, 0.2 * s, p[0] * s, p[1] * s, p[2] * s, 'ico', { shadow: false }); });
+  return { root: root, anim: { kind: 'seal', rig: rig, tail: tail, head: head } };
+}
+
+function buildFrog(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xfef3c7;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'ico', c1, 0.8 * s, 0.6 * s, 0.74 * s, 0, 0.48 * s, 0);
+  part(rig, 'ico', c2, 0.6 * s, 0.42 * s, 0.52 * s, 0, 0.38 * s, 0.2 * s);
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'ico', c1, 0.26 * s, 0.26 * s, 0.26 * s, sd * 0.28 * s, 0.92 * s, 0.24 * s);
+    dot(rig, 0xffffff, 0.16 * s, 0.18 * s, 0.14 * s, sd * 0.28 * s, 0.98 * s, 0.42 * s, 'ico');
+    dot(rig, 0x1b1b1f, 0.09 * s, 0.12 * s, 0.08 * s, sd * 0.28 * s, 1.0 * s, 0.5 * s);
+  });
+  part(rig, 'box', 0xf59e0b, 0.5 * s, 0.035 * s, 0.06 * s, 0, 0.44 * s, 0.66 * s, 0.15, 0, 0, { shadow: false });
+  // 前腳
+  const legs = [];
+  [-1, 1].forEach(function (sd) {
+    const f = new THREE.Group(); f.position.set(sd * 0.36 * s, 0.28 * s, 0.4 * s); rig.add(f);
+    part(f, 'box', c1, 0.15 * s, 0.42 * s, 0.15 * s, 0, -0.2 * s, 0, 0.2, 0, sd * 0.22);
+    part(f, 'box', c1, 0.24 * s, 0.07 * s, 0.3 * s, 0, -0.4 * s, 0.1 * s);
+    legs.push(f);
+    // 後腿（摺疊）
+    part(rig, 'ico', c1, 0.32 * s, 0.3 * s, 0.5 * s, sd * 0.56 * s, 0.3 * s, -0.26 * s, 0.3, sd * 0.35, 0);
+    part(rig, 'box', c1, 0.24 * s, 0.08 * s, 0.46 * s, sd * 0.6 * s, 0.07 * s, -0.06 * s, 0, sd * 0.5, 0);
+  });
+  return { root: root, anim: { kind: 'frog', rig: rig, legs: legs } };
+}
+
+function buildSnake(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xfde68a;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const segs = [];
+  const defs = [[0.62, 0.42, 0.34], [0.28, 0.34, 0.33], [-0.06, 0.3, 0.31], [-0.4, 0.27, 0.28], [-0.72, 0.24, 0.24]];
+  defs.forEach(function (d, i) {
+    const seg = new THREE.Group(); seg.position.set(0, d[1] * s, d[0] * s); seg.userData.baseX = 0; rig.add(seg);
+    if (i === 0) {
+      part(seg, 'ico', c1, 0.38 * s, 0.3 * s, 0.4 * s, 0, 0, 0);
+      eyePair(seg, 0.38 * s, 0.09 * s, 0.22 * s, 0.22 * s, 0.085 * s);
+      const tongue = part(seg, 'box', 0xef4444, 0.05 * s, 0.025 * s, 0.34 * s, 0, -0.05 * s, 0.5 * s, 0, 0, 0, { shadow: false });
+      tongue.position.z = 0.36 * s; // pivot trick: scale anim from base
+      seg.userData.tongue = tongue;
+    } else {
+      part(seg, 'ico', c1, d[2] * s * 1.08, d[2] * s * 0.78, 0.34 * s, 0, 0, 0);
+      part(seg, 'ico', c2, d[2] * s * 0.7, d[2] * s * 0.4, 0.3 * s, 0, -d[2] * s * 0.3, 0.02 * s);
+      if (i % 2 === 1) dot(seg, c2, d[2] * s * 0.42, 0.05 * s, d[2] * s * 0.42, 0, d[2] * s * 0.62, 0, 'oct');
+    }
+    segs.push(seg);
+  });
+  part(rig, 'cone', c1, 0.2 * s, 0.55 * s, 0.2 * s, 0, 0.24 * s, -1.08 * s, -Math.PI / 2, 0, 0);
+  return { root: root, anim: { kind: 'snake', rig: rig, segs: segs } };
+}
+
+function buildBird(t, cfg) {
+  cfg = cfg || {};
+  const s = t.size, c1 = t.color, c2 = t.color2 || c1;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cy = 0.95 * s;
+  part(rig, 'ico', c1, 0.42 * s, 0.44 * s, 0.66 * s, 0, cy, 0, 0.12, 0, 0);
+  part(rig, 'ico', c2, 0.32 * s, 0.34 * s, 0.48 * s, 0, cy - 0.1 * s, 0.1 * s);
+  const head = new THREE.Group(); head.position.set(0, 1.4 * s, 0.4 * s); rig.add(head);
+  part(head, 'ico', cfg.headColor != null ? cfg.headColor : c1, 0.3 * s, 0.29 * s, 0.3 * s, 0, 0, 0);
+  part(head, 'cone', cfg.beak || 0xf59e0b, 0.13 * s, 0.36 * s, 0.13 * s, 0, -0.04 * s, 0.34 * s, Math.PI / 2, 0, 0);
+  eyePair(head, 0.3 * s, 0.06 * s, 0.2 * s, 0.19 * s, 0.07 * s);
+  // 翅膀（兩邊各自 pivot）
+  const wings = [];
+  [-1, 1].forEach(function (sd, i) {
+    const piv = new THREE.Group(); piv.position.set(sd * 0.3 * s, cy + 0.12 * s, 0.04 * s); rig.add(piv);
+    part(piv, 'ico', c1, 0.95 * s, 0.075 * s, 0.5 * s, sd * 0.46 * s, 0, 0, 0, 0, 0);
+    part(piv, 'ico', cfg.wingTip != null ? cfg.wingTip : c2, 0.42 * s, 0.06 * s, 0.38 * s, sd * 0.98 * s, 0, -0.06 * s, 0, 0, 0);
+    piv.rotation.z = sd * 0.14;
+    wings.push(piv);
+  });
+  part(rig, 'cone', cfg.tailColor != null ? cfg.tailColor : c1, 0.36 * s, 0.55 * s, 0.08 * s, 0, cy + 0.04 * s, -0.78 * s, -2.05, 0, 0);
+  // 小腳
+  [-1, 1].forEach(function (sd) { part(rig, 'box', cfg.beak || 0xf59e0b, 0.07 * s, 0.26 * s, 0.07 * s, sd * 0.15 * s, 0.42 * s, 0.08 * s, 0.5, 0, 0, { shadow: false }); });
+  return { root: root, anim: { kind: 'bird', rig: rig, wings: wings } };
+}
+
+function buildCicada(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xd9f99d;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'ico', c1, 0.38 * s, 0.36 * s, 0.62 * s, 0, 0.5 * s, 0);
+  part(rig, 'ico', c2, 0.29 * s, 0.24 * s, 0.46 * s, 0, 0.4 * s, 0.06 * s);
+  const head = new THREE.Group(); head.position.set(0, 0.6 * s, 0.46 * s); rig.add(head);
+  part(head, 'ico', c1, 0.29 * s, 0.27 * s, 0.28 * s, 0, 0, 0);
+  [-1, 1].forEach(function (sd) {
+    dot(head, 0x1b1b1f, 0.11 * s, 0.13 * s, 0.1 * s, sd * 0.2 * s, 0.06 * s, 0.16 * s);
+    dot(head, 0xffffff, 0.035 * s, 0.035 * s, 0.03 * s, sd * 0.2 * s + 0.03 * s, 0.1 * s, 0.24 * s);
+  });
+  // 透明翅膀
+  const wings = [];
+  [-1, 1].forEach(function (sd) {
+    const piv = new THREE.Group(); piv.position.set(sd * 0.2 * s, 0.84 * s, -0.1 * s); rig.add(piv);
+    part(piv, 'oct', 0xdff4ff, 0.3 * s, 0.05 * s, 0.64 * s, sd * 0.22 * s, 0, -0.3 * s, 0.08, 0, sd * 0.22, { opacity: 0.62, shadow: false });
+    piv.rotation.z = sd * 0.24;
+    wings.push(piv);
+    // 腳
+    for (let i = 0; i < 2; i++) part(rig, 'box', 0x3f3f46, 0.04 * s, 0.28 * s, 0.04 * s, sd * 0.26 * s, 0.26 * s, 0.22 * s - i * 0.28 * s, 0, 0, sd * 0.55, { shadow: false });
+  });
+  return { root: root, anim: { kind: 'cicada', rig: rig, wings: wings } };
+}
+
+function buildMantis(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0x86efac;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'ico', c1, 0.28 * s, 0.3 * s, 0.6 * s, 0, 0.62 * s, -0.3 * s, 0.38, 0, 0);
+  part(rig, 'ico', c1, 0.22 * s, 0.38 * s, 0.3 * s, 0, 0.74 * s, 0.22 * s, -0.12, 0, 0);
+  part(rig, 'ico', c2, 0.24 * s, 0.07 * s, 0.68 * s, 0, 0.9 * s, -0.22 * s, 0.3, 0, 0, { opacity: 0.9, shadow: false });
+  const head = new THREE.Group(); head.position.set(0, 1.05 * s, 0.44 * s); rig.add(head);
+  part(head, 'ico', c1, 0.27 * s, 0.24 * s, 0.26 * s, 0, 0, 0);
+  [-1, 1].forEach(function (sd) {
+    dot(head, 0xd9f99d, 0.14 * s, 0.16 * s, 0.13 * s, sd * 0.2 * s, 0.05 * s, 0.1 * s, 'ico');
+    dot(head, 0x1b1b1f, 0.065 * s, 0.085 * s, 0.06 * s, sd * 0.24 * s, 0.05 * s, 0.19 * s);
+    part(head, 'cyl', c1, 0.025 * s, 0.55 * s, 0.025 * s, sd * 0.11 * s, 0.38 * s, 0.14 * s, 0.6, 0, sd * -0.3, { shadow: false });
+  });
+  // 鐮刀前臂
+  const arms = [];
+  [-1, 1].forEach(function (sd) {
+    const arm = new THREE.Group(); arm.position.set(sd * 0.2 * s, 0.88 * s, 0.38 * s); rig.add(arm);
+    part(arm, 'box', c2, 0.07 * s, 0.44 * s, 0.07 * s, 0, -0.18 * s, 0.12 * s, 0.9, 0, sd * 0.2);
+    part(arm, 'cone', c2, 0.08 * s, 0.46 * s, 0.08 * s, sd * 0.04 * s, -0.36 * s, 0.42 * s, 2.35, 0, sd * -0.25);
+    part(arm, 'cone', 0x166534, 0.035 * s, 0.2 * s, 0.035 * s, sd * 0.04 * s, -0.26 * s, 0.36 * s, 1.9, 0, sd * -0.25, { shadow: false });
+    arms.push(arm);
+  });
+  // 步行足
+  [-1, 1].forEach(function (sd) {
+    for (let i = 0; i < 2; i++) part(rig, 'box', 0x166534, 0.045 * s, 0.46 * s, 0.045 * s, sd * 0.3 * s, 0.36 * s, 0.1 * s - i * 0.34 * s, 0.2, 0, sd * 0.65, { shadow: false });
+  });
+  return { root: root, anim: { kind: 'mantis', rig: rig, arms: arms } };
+}
+
+/* 貓頭鷹（農場四級、花園頂級） */
+function buildOwl(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xf1e3cf;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cy = 0.92 * s;
+  part(rig, 'ico', c1, 0.5 * s, 0.6 * s, 0.46 * s, 0, cy, 0);
+  part(rig, 'ico', c2, 0.38 * s, 0.44 * s, 0.34 * s, 0, cy - 0.08 * s, 0.18 * s);
+  const head = new THREE.Group(); head.position.set(0, 1.5 * s, 0.06 * s); rig.add(head);
+  part(head, 'ico', c1, 0.52 * s, 0.46 * s, 0.46 * s, 0, 0, 0);
+  [-1, 1].forEach(function (sd) {
+    part(head, 'cone', c1, 0.13 * s, 0.32 * s, 0.13 * s, sd * 0.34 * s, 0.4 * s, 0.02 * s, 0, 0, sd * -0.35);
+    part(head, 'ico', c2, 0.21 * s, 0.23 * s, 0.09 * s, sd * 0.22 * s, 0.03 * s, 0.36 * s, 0, 0, 0, { shadow: false });
+    part(head, 'ico0', 0xfbbf24, 0.135 * s, 0.145 * s, 0.085 * s, sd * 0.22 * s, 0.03 * s, 0.415 * s, 0, 0, 0, { emissive: 0xf59e0b, ei: 0.5, shadow: false });
+    dot(head, 0x1b1b1f, 0.075 * s, 0.085 * s, 0.06 * s, sd * 0.22 * s, 0.03 * s, 0.48 * s);
+    dot(head, 0xffffff, 0.025 * s, 0.025 * s, 0.02 * s, sd * 0.22 * s + 0.03 * s, 0.065 * s, 0.51 * s);
+  });
+  part(head, 'cone', 0xf59e0b, 0.1 * s, 0.24 * s, 0.1 * s, 0, -0.12 * s, 0.42 * s, Math.PI / 2 + 0.5, 0, 0);
+  const wings = [];
+  [-1, 1].forEach(function (sd) {
+    const piv = new THREE.Group(); piv.position.set(sd * 0.38 * s, cy + 0.18 * s, -0.02 * s); rig.add(piv);
+    part(piv, 'ico', c1, 0.66 * s, 0.14 * s, 0.52 * s, sd * 0.4 * s, 0, -0.04 * s, 0, sd * 0.18, 0);
+    part(piv, 'ico', c2, 0.3 * s, 0.1 * s, 0.36 * s, sd * 0.82 * s, 0, -0.1 * s, 0, sd * 0.18, 0, { shadow: false });
+    piv.rotation.z = sd * 0.5;
+    wings.push(piv);
+  });
+  part(rig, 'cone', c1, 0.32 * s, 0.55 * s, 0.08 * s, 0, cy - 0.18 * s, -0.52 * s, -2.0, 0, 0);
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'box', 0xf59e0b, 0.075 * s, 0.24 * s, 0.075 * s, sd * 0.16 * s, 0.36 * s, 0.14 * s, 0.4, 0, 0, { shadow: false });
+    part(rig, 'box', 0xf59e0b, 0.2 * s, 0.06 * s, 0.16 * s, sd * 0.16 * s, 0.22 * s, 0.2 * s, 0, 0, 0, { shadow: false });
+  });
+  return { root: root, anim: { kind: 'owl', rig: rig, wings: wings, head: head } };
+}
+
+/* 虎鯨（海洋頂級） */
+function buildOrca(t) {
+  const s = t.size, c1 = t.color, c2 = t.color2 || 0xf8fafc;
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cy = 0.95 * s;
+  part(rig, 'ico', c1, 0.58 * s, 0.64 * s, 1.14 * s, 0, cy, 0);
+  part(rig, 'ico', c2, 0.46 * s, 0.36 * s, 0.92 * s, 0, cy - 0.26 * s, 0.12 * s);
+  part(rig, 'ico', c1, 0.4 * s, 0.34 * s, 0.46 * s, 0, cy + 0.02 * s, 1.0 * s);
+  part(rig, 'ico', c2, 0.28 * s, 0.15 * s, 0.3 * s, 0, cy - 0.2 * s, 1.12 * s, 0, 0, 0, { shadow: false });
+  [-1, 1].forEach(function (sd) {
+    part(rig, 'ico', c2, 0.14 * s, 0.09 * s, 0.27 * s, sd * 0.43 * s, cy + 0.17 * s, 0.7 * s, 0.2, sd * 0.3, sd * -0.3, { shadow: false });
+    part(rig, 'ico0', 0xffffff, 0.075 * s, 0.075 * s, 0.06 * s, sd * 0.4 * s, cy + 0.03 * s, 0.84 * s, 0, 0, 0, { shadow: false });
+    dot(rig, 0x0b1020, 0.042 * s, 0.048 * s, 0.035 * s, sd * 0.445 * s, cy + 0.03 * s, 0.875 * s);
+  });
+  part(rig, 'cone', c1, 0.17 * s, 1.08 * s, 0.64 * s, 0, cy + 1.06 * s, -0.14 * s, -0.22, 0, 0);
+  part(rig, 'ico', c1, 0.72 * s, 0.12 * s, 0.44 * s, -0.62 * s, cy - 0.2 * s, 0.3 * s, 0, 0, 0.5);
+  part(rig, 'ico', c1, 0.72 * s, 0.12 * s, 0.44 * s, 0.62 * s, cy - 0.2 * s, 0.3 * s, 0, 0, -0.5);
+  const tail = new THREE.Group(); tail.position.set(0, cy, -1.08 * s); rig.add(tail);
+  part(tail, 'cone', c1, 0.18 * s, 1.05 * s, 0.38 * s, 0, 0.38 * s, -0.34 * s, -0.55, 0, 0);
+  part(tail, 'cone', c1, 0.15 * s, 0.6 * s, 0.3 * s, 0, -0.26 * s, -0.26 * s, -0.9 - Math.PI, 0, 0);
+  return { root: root, anim: { kind: 'fish', rig: rig, tail: tail, big: true } };
+}
+
+/* 植物類生產者 */
+function buildGrass(t) {
+  const s = t.size, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const cols = [t.color, t.color2 || 0x86efac, t.color, t.color2 || 0x86efac, 0x16a34a];
+  const defs = [[0, 0, 1.35, 0], [0.16, 0.06, 1.05, 0.28], [-0.16, 0.05, 1.1, -0.28], [0.08, -0.16, 0.95, 0.18], [-0.1, -0.14, 1.0, -0.2]];
+  defs.forEach(function (d, i) {
+    const h = d[2] * s;
+    part(rig, 'cone', cols[i], 0.17 * s, h, 0.17 * s, d[0] * s, h / 2, d[1] * s, 0, 0, d[3], { shadow: false });
+  });
+  part(rig, 'ico', 0x16a34a, 0.34 * s, 0.1 * s, 0.34 * s, 0, 0.04 * s, 0, 0, 0, 0, { shadow: false });
+  return { root: root, anim: { kind: 'plant', rig: rig } };
+}
+function buildFlower(t) {
+  const s = t.size, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'cyl', 0x3f9a52, 0.07 * s, 1.05 * s, 0.07 * s, 0, 0.525 * s, 0);
+  part(rig, 'cone', 0x4cb261, 0.24 * s, 0.5 * s, 0.08 * s, 0.22 * s, 0.4 * s, 0, 0, 0, -0.95, { shadow: false });
+  part(rig, 'cone', 0x4cb261, 0.24 * s, 0.5 * s, 0.08 * s, -0.22 * s, 0.52 * s, 0, 0, 0, 0.95, { shadow: false });
+  const hy = 1.1 * s;
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    part(rig, 'ico', i % 2 ? t.color : 0xf9a8d4, 0.22 * s, 0.1 * s, 0.28 * s, Math.cos(a) * 0.24 * s, hy, Math.sin(a) * 0.24 * s, 0, -a, 0, { shadow: false });
+  }
+  part(rig, 'ico', t.color2, 0.17 * s, 0.15 * s, 0.17 * s, 0, hy + 0.04 * s, 0, 0, 0, 0, { emissive: t.color2, ei: 0.45, shadow: false });
+  part(rig, 'ico0', 0xfde047, 0.09 * s, 0.13 * s, 0.09 * s, 0, hy + 0.24 * s, 0, 0, 0, 0, { emissive: 0xfacc15, ei: 0.8, shadow: false });
+  return { root: root, anim: { kind: 'plant', rig: rig } };
+}
+function buildCorn(t) {
+  const s = t.size, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'cyl', 0x4f9a3a, 0.09 * s, 1.5 * s, 0.09 * s, 0, 0.75 * s, 0);
+  part(rig, 'cone', t.color2, 0.15 * s, 0.8 * s, 0.05 * s, 0.3 * s, 0.72 * s, 0, 0, 0, -1.0, { shadow: false });
+  part(rig, 'cone', t.color2, 0.15 * s, 0.8 * s, 0.05 * s, -0.3 * s, 0.95 * s, 0, 0, 0, 1.0, { shadow: false });
+  part(rig, 'cone', t.color2, 0.14 * s, 0.72 * s, 0.05 * s, 0, 0.62 * s, 0.28 * s, 1.0, 0, 0, { shadow: false });
+  part(rig, 'ico', t.color, 0.2 * s, 0.46 * s, 0.2 * s, 0.2 * s, 0.98 * s, 0.08 * s, 0, 0, -0.28);
+  part(rig, 'ico', t.color, 0.19 * s, 0.42 * s, 0.19 * s, -0.17 * s, 0.82 * s, 0.05 * s, 0, 0, 0.3);
+  part(rig, 'cone', 0xd9c06a, 0.13 * s, 0.36 * s, 0.13 * s, 0, 1.68 * s, 0, 0, 0, 0, { shadow: false });
+  return { root: root, anim: { kind: 'plant', rig: rig } };
+}
+function buildShrub(t) {
+  const s = t.size, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  part(rig, 'ico', t.color, 0.5 * s, 0.36 * s, 0.46 * s, 0, 0.34 * s, 0);
+  part(rig, 'ico', t.color2, 0.38 * s, 0.28 * s, 0.36 * s, 0.34 * s, 0.27 * s, 0.1 * s);
+  part(rig, 'ico', t.color, 0.36 * s, 0.26 * s, 0.34 * s, -0.34 * s, 0.25 * s, -0.08 * s);
+  [[0.1, 0.62, 0.18], [-0.26, 0.5, 0.16], [0.32, 0.46, -0.1]].forEach(function (p) { dot(rig, 0xfde047, 0.09 * s, 0.07 * s, 0.09 * s, p[0] * s, p[1] * s, p[2] * s, 'ico'); });
+  return { root: root, anim: { kind: 'plant', rig: rig } };
+}
+function makeBladeChain(parent, color, w, h, x, z, tilt) {
+  const pivots = [];
+  let par = parent, first = true;
+  for (let j = 0; j < 3; j++) {
+    const seg = new THREE.Group();
+    seg.position.set(first ? x : 0, first ? 0 : h * 0.34, first ? z : 0);
+    seg.rotation.z = first ? tilt : 0;
+    seg.userData.base = seg.rotation.z;
+    part(seg, 'box', color, w * (1 - j * 0.2), h * 0.42, w * 0.42, 0, h * 0.21, 0, 0, 0, 0, { shadow: false });
+    par.add(seg); pivots.push(seg); par = seg; first = false;
+  }
+  return pivots;
+}
+function buildSeaweed(t) {
+  const s = t.size, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const chains = [];
+  const defs = [[0, 0, 1.9, 0.05, t.color], [0.24, 0.1, 1.4, 0.25, t.color2 || 0x6ee7b7], [-0.24, 0.06, 1.6, -0.22, t.color], [0.06, -0.2, 1.1, 0.1, t.color2 || 0x6ee7b7]];
+  defs.forEach(function (d) { chains.push(makeBladeChain(rig, d[4], 0.24 * s, d[2] * s, d[0] * s, d[1] * s, d[3])); });
+  part(rig, 'ico', 0x8a9a7a, 0.42 * s, 0.16 * s, 0.4 * s, 0, 0.03 * s, 0, 0, 0, 0, { shadow: false });
+  return { root: root, anim: { kind: 'seaweed', rig: rig, chains: chains } };
+}
+function buildIceAlgae(t) {
+  const s = t.size, root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const defs = [[0, 0, 1.3, 0], [0.22, 0.08, 1.0, 0.35], [-0.22, 0.05, 1.05, -0.35], [0.05, -0.2, 0.85, 0.1]];
+  defs.forEach(function (d, i) {
+    const h = d[2] * s;
+    part(rig, 'oct', i % 2 ? t.color2 : t.color, 0.16 * s, h * 0.62, 0.16 * s, d[0] * s, h * 0.5, d[1] * s, 0, 0, d[3], { emissive: t.color, ei: 0.45, shadow: false });
+  });
+  part(rig, 'ico', 0xffffff, 0.46 * s, 0.14 * s, 0.46 * s, 0, 0.08 * s, 0, 0, 0, 0, { shadow: false });
+  return { root: root, anim: { kind: 'plant', rig: rig } };
+}
+
+const MODEL_BUILDERS = {
+  grass: buildGrass, flower: buildFlower, corn: buildCorn, shrub: buildShrub, seaweed: buildSeaweed, iceAlgae: buildIceAlgae,
+  rabbit: function (t) { return buildQuad(t, { ears: 'long', tail: 'puff', tailColor: t.color, hop: true, muzzle: 0xfde8ef, bodyY: 0.72, bh: 0.5, bw: 0.52, bl: 0.68, legLen: 0.42, legW: 0.15, lx: 0.24, lz: 0.28, hipY: 0.4, feet: t.color, headY: 1.12, headZ: 0.5, headS: 0.42, tailY: 0.72 }); },
+  fox: function (t) { return buildQuad(t, { ears: 'pointy', tail: 'bushy', muzzle: 0xffffff, belly: 0xfff3e0, feet: 0x3b2a22, bodyY: 0.75, bh: 0.42, bw: 0.48, bl: 0.75, lx: 0.27, lz: 0.34, hipY: 0.48, tailY: 0.86 }); },
+  wolf: function (t) { return buildQuad(t, { ears: 'pointy', tail: 'bushy', muzzle: 0xdfe5ec, feet: 0x4b5563, bodyY: 0.8, bh: 0.44, bw: 0.5, bl: 0.82, lx: 0.28, lz: 0.38, hipY: 0.5, tailY: 0.9 }); },
+  tiger: function (t) { return buildQuad(t, { ears: 'round', tail: 'tuft', tailTip: 0x2b2118, stripes: 0x2b2118, muzzle: 0xffffff, belly: 0xfff1d6, feet: 0xfff1d6, bodyY: 0.82, bh: 0.46, bw: 0.54, bl: 0.86, lx: 0.3, lz: 0.4, hipY: 0.5, tailY: 0.94 }); },
+  cat: function (t) { return buildQuad(t, { ears: 'pointy', tail: 'long', muzzle: 0x94a3b8, belly: 0x94a3b8, feet: 0x334155, bodyY: 0.7, bh: 0.38, bw: 0.42, bl: 0.66, legLen: 0.56, legW: 0.12, lx: 0.24, lz: 0.3, hipY: 0.46, tailY: 0.82, tailScale: 1.15, headY: 1.08, headZ: 0.56, headS: 0.38 }); },
+  mouse: function (t) { return buildQuad(t, { ears: 'roundmouse', tail: 'thin', muzzle: 0xf5d0d6, belly: 0xf5e6e8, earColor: t.color, bodyY: 0.6, bh: 0.36, bw: 0.42, bl: 0.62, legW: 0.1, legLen: 0.34, lx: 0.22, lz: 0.26, hipY: 0.34, headY: 0.86, headZ: 0.42, headS: 0.36, tailScale: 1.1, tailY: 0.62, tailColor: 0xe8a0a8 }); },
+  zebra: function (t) { return buildQuad(t, { ears: 'pointy', tail: 'tuft', tailTip: 0x2b2b2b, stripes: 0x2b2b2b, muzzle: 0x3f3f46, feet: 0x2b2b2b, bodyY: 0.86, bh: 0.46, bw: 0.5, bl: 0.95, legLen: 0.72, legW: 0.13, lx: 0.28, lz: 0.42, hipY: 0.58, headY: 1.36, headZ: 0.84, headS: 0.36, neckMane: 0x2b2b2b, tailY: 1.02 }); },
+  hyena: function (t) { return buildQuad(t, { ears: 'round', tail: 'tuft', tailTip: 0x5b4636, spots: 0x5b4636, muzzle: 0x3f3a36, belly: 0xe8cfa3, bodyY: 0.78, bh: 0.44, bw: 0.5, bl: 0.78, lx: 0.28, lz: 0.36, hipY: 0.5, headY: 1.22, headS: 0.4 }); },
+  cheetah: function (t) { return buildQuad(t, { ears: 'round', tail: 'long', spots: 0x3b2f2f, muzzle: 0xfff7e6, belly: 0xfbe8c2, bodyY: 0.76, bh: 0.38, bw: 0.42, bl: 0.84, legLen: 0.64, legW: 0.11, lx: 0.25, lz: 0.36, hipY: 0.5, tailScale: 1.15, tailY: 0.84, tailColor: t.color }); },
+  lion: function (t) { return buildQuad(t, { ears: 'round', tail: 'tuft', tailTip: t.color2, mane: t.color2, muzzle: 0xfff1d6, belly: 0xfbe3b8, feet: 0xd9a45a, bodyY: 0.84, bh: 0.48, bw: 0.54, bl: 0.88, lx: 0.3, lz: 0.4, hipY: 0.52, tailY: 0.96, headS: 0.4 }); },
+  polarBear: function (t) { return buildQuad(t, { ears: 'round', tail: 'puff', tailColor: t.color, muzzle: 0xe8f0f7, belly: 0xf8fbff, feet: 0xf1f5f9, bodyY: 0.86, bh: 0.56, bw: 0.68, bl: 0.94, legW: 0.21, legLen: 0.62, lx: 0.34, lz: 0.4, hipY: 0.56, headY: 1.36, headZ: 0.8, headS: 0.42, tailY: 0.96, tailScale: 0.85 }); },
+  seal: buildSeal, frog: buildFrog, snake: buildSnake, cicada: buildCicada, mantis: buildMantis,
+  shrimp: buildShrimp, krill: buildShrimp, squid: buildSquid,
+  fish: function (t) { return buildFish(t, { bands: true, cy: 0.82 }); },
+  cod: function (t) { return buildFish(t, { spots: 0x64748b, cy: 0.82 }); },
+  shark: buildShark,
+  bird: function (t) { return buildBird(t, { wingTip: 0x334155, tailColor: t.color2, beak: 0xf97316 }); },
+  eagle: function (t) { return buildBird(t, { headColor: 0xf8fafc, wingTip: 0x3f2a1a, tailColor: 0xe2e8f0, beak: 0xf59e0b }); },
+  leopard: function (t) { return buildQuad(t, { ears: 'round', tail: 'long', spots: 0x3b2416, muzzle: 0xfff7e6, belly: 0xfde8c8, bodyY: 0.8, bh: 0.44, bw: 0.5, bl: 0.92, legLen: 0.66, legW: 0.14, lx: 0.28, lz: 0.4, hipY: 0.52, tailScale: 1.1, tailY: 0.88, tailColor: t.color, headS: 0.4, headY: 1.24, headZ: 0.66 }); },
+  wildDog: function (t) { return buildQuad(t, { ears: 'round', tail: 'tuft', tailTip: 0xf5deb8, spots: 0x4a3524, muzzle: 0x3f3a36, belly: 0xf5deb8, feet: 0x8a5a2a, bodyY: 0.8, bh: 0.44, bw: 0.5, bl: 0.86, legLen: 0.7, legW: 0.13, lx: 0.27, lz: 0.38, hipY: 0.54, tailY: 0.9, headY: 1.26, headZ: 0.68, headS: 0.4 }); },
+  tuna: function (t) { return buildFish(t, { cy: 0.84 }); },
+  owl: buildOwl, orca: buildOrca
+};
+
+/* ============================================================
+   5. 世界場景（6 個程序生成生態場景）
+   ============================================================ */
+function makeGroundTex(eco) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const ctx = c.getContext('2d');
+  const base = hex(eco.ground), dk = hex(eco.groundDark), lt = hex(eco.groundLight);
+  const rng = mulberry32(eco.id.charCodeAt(0) * 977 + eco.id.length * 131);
+  ctx.fillStyle = base; ctx.fillRect(0, 0, 512, 512);
+  // 柔和色塊
+  for (let i = 0; i < 70; i++) {
+    const x = 30 + rng() * 452, y = 30 + rng() * 452, r = 26 + rng() * 52;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const col = rng() < 0.5 ? dk : lt;
+    g.addColorStop(0, col + '55'); g.addColorStop(1, col + '00');
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.lineCap = 'round';
+  if (eco.gStyle === 'grass') {
+    for (let i = 0; i < 520; i++) {
+      const x = 18 + rng() * 476, y = 18 + rng() * 476, a = 0.06 + rng() * 0.14;
+      ctx.strokeStyle = rng() < 0.5 ? dk + '88' : lt + 'aa'; ctx.globalAlpha = a; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 10, y - 6 - rng() * 12); ctx.stroke();
+    }
+  } else if (eco.gStyle === 'sand') {
+    for (let i = 0; i < 46; i++) {
+      const y = 20 + rng() * 472, x0 = 14 + rng() * 60, x1 = 438 + rng() * 60;
+      ctx.strokeStyle = (rng() < 0.5 ? dk : lt) + '66'; ctx.lineWidth = 3 + rng() * 4; ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(x0, y); ctx.bezierCurveTo(x0 + 130, y + (rng() - 0.5) * 26, x1 - 130, y + (rng() - 0.5) * 26, x1, y); ctx.stroke();
+    }
+    for (let i = 0; i < 260; i++) { ctx.globalAlpha = 0.25; ctx.fillStyle = rng() < 0.5 ? dk : lt; ctx.beginPath(); ctx.arc(12 + rng() * 488, 12 + rng() * 488, 1 + rng() * 2.2, 0, 7); ctx.fill(); }
+  } else if (eco.gStyle === 'soil') {
+    for (let i = 0; i < 14; i++) {
+      const y = 16 + i * 37 + (rng() - 0.5) * 8;
+      ctx.strokeStyle = dk + '88'; ctx.lineWidth = 9; ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.moveTo(18, y); ctx.lineTo(494, y + (rng() - 0.5) * 10); ctx.stroke();
+      ctx.strokeStyle = lt + '88'; ctx.lineWidth = 3; ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(18, y + 9); ctx.lineTo(494, y + 9 + (rng() - 0.5) * 10); ctx.stroke();
+    }
+    for (let i = 0; i < 220; i++) { ctx.globalAlpha = 0.3; ctx.fillStyle = rng() < 0.5 ? dk : lt; ctx.beginPath(); ctx.arc(12 + rng() * 488, 12 + rng() * 488, 1.5 + rng() * 2.5, 0, 7); ctx.fill(); }
+  } else if (eco.gStyle === 'petal') {
+    for (let i = 0; i < 150; i++) {
+      const x = 16 + rng() * 480, y = 16 + rng() * 480, a = 0.45 + rng() * 0.5;
+      ctx.fillStyle = ['#fbcfe8', '#f9a8d4', '#ffffff', '#fde68a'][Math.floor(rng() * 4)]; ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.ellipse(x, y, 3.5 + rng() * 2.5, 2 + rng() * 1.5, rng() * 3, 0, 7); ctx.fill();
+    }
+    for (let i = 0; i < 160; i++) {
+      ctx.strokeStyle = rng() < 0.5 ? dk + '88' : lt + 'aa'; ctx.globalAlpha = 0.12; ctx.lineWidth = 2;
+      const x = 18 + rng() * 476, y = 18 + rng() * 476;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 9, y - 6 - rng() * 10); ctx.stroke();
+    }
+  } else if (eco.gStyle === 'dry') {
+    for (let i = 0; i < 40; i++) {
+      const x = 20 + rng() * 472, y = 20 + rng() * 472;
+      ctx.strokeStyle = dk + '66'; ctx.globalAlpha = 0.5; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 46, y + (rng() - 0.5) * 30); ctx.lineTo(x + (rng() - 0.5) * 70, y + (rng() - 0.5) * 50); ctx.stroke();
+    }
+    for (let i = 0; i < 300; i++) {
+      ctx.globalAlpha = 0.25; ctx.fillStyle = rng() < 0.5 ? dk : lt;
+      ctx.beginPath(); ctx.arc(12 + rng() * 488, 12 + rng() * 488, 1.2 + rng() * 2.2, 0, 7); ctx.fill();
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.strokeStyle = '#a16207'; ctx.globalAlpha = 0.22; ctx.lineWidth = 2;
+      const x = 16 + rng() * 480, y = 16 + rng() * 480;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rng() - 0.5) * 7, y - 5 - rng() * 8); ctx.stroke();
+    }
+  } else if (eco.gStyle === 'snow') {
+    for (let i = 0; i < 90; i++) {
+      const x = 20 + rng() * 472, y = 20 + rng() * 472, r = 14 + rng() * 40;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, (rng() < 0.5 ? '#ffffff' : '#c7def5') + '99'); g.addColorStop(1, '#ffffff00');
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 120; i++) { ctx.globalAlpha = 0.5; ctx.fillStyle = rng() < 0.5 ? '#ffffff' : '#bcd7ef'; ctx.beginPath(); ctx.arc(14 + rng() * 484, 14 + rng() * 484, 1 + rng() * 1.8, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 22; i++) {
+      ctx.strokeStyle = '#9cc3e6'; ctx.globalAlpha = 0.3; ctx.lineWidth = 2;
+      const x = 30 + rng() * 450, y = 30 + rng() * 450;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 24 + rng() * 40, y + (rng() - 0.5) * 14); ctx.lineTo(x + 52 + rng() * 50, y + (rng() - 0.5) * 22); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+let _groundMatCache = {};
+function addGround(g, eco) {
+  if (!_groundMatCache[eco.id]) _groundMatCache[eco.id] = new THREE.MeshStandardMaterial({ map: makeGroundTex(eco), roughness: 0.95, metalness: 0 });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(320, 320), _groundMatCache[eco.id]);
+  mesh.rotation.x = -Math.PI / 2; mesh.receiveShadow = true; mesh.position.y = 0;
+  g.add(mesh);
+}
+
+function scatter(rng, range, minR) {
+  minR = minR == null ? 5 : minR;
+  for (let k = 0; k < 10; k++) {
+    const x = (rng() - 0.5) * range, z = (rng() - 0.5) * range;
+    if (Math.hypot(x, z) > minR) return [x, z];
+  }
+  return [range * 0.33, range * 0.28];
+}
+function perimeterPoints(step, jitter, rng, off) {
+  off = off || 31; const pts = [];
+  for (let x = -30; x <= 30.01; x += step) {
+    pts.push([x + (rng() - 0.5) * jitter, -off - rng() * 2.6]);
+    pts.push([x + (rng() - 0.5) * jitter, off + rng() * 2.6]);
+  }
+  for (let z = -30 + step; z <= 30 - step + 0.01; z += step) {
+    pts.push([-off - rng() * 2.6, z + (rng() - 0.5) * jitter]);
+    pts.push([off + rng() * 2.6, z + (rng() - 0.5) * jitter]);
+  }
+  return pts;
+}
+
+function makeParticles(o) {
+  const pos = new Float32Array(o.count * 3), meta = [];
+  for (let i = 0; i < o.count; i++) {
+    const m = { x: (Math.random() - 0.5) * 2 * o.area, y: o.yMin + Math.random() * (o.yMax - o.yMin), z: (Math.random() - 0.5) * 2 * o.area, ph: Math.random() * 6.28, sp: (0.5 + Math.random()) * o.speed, amp: 0.3 + Math.random() * 0.9 };
+    meta.push(m); pos[i * 3] = m.x; pos[i * 3 + 1] = m.y; pos[i * 3 + 2] = m.z;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: o.color, size: o.size, map: dotTexture(), transparent: true, opacity: o.opacity, depthWrite: false, blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending, sizeAttenuation: true });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
+  const mode = o.mode, area = o.area, yMin = o.yMin, yMax = o.yMax;
+  function update(t, dt) {
+    for (let i = 0; i < o.count; i++) {
+      const m = meta[i];
+      if (mode === 'rise') {
+        m.y += m.sp * dt * 1.5;
+        if (m.y > yMax) { m.y = yMin; m.x = (Math.random() - 0.5) * 2 * area; m.z = (Math.random() - 0.5) * 2 * area; }
+        m.x += Math.sin(t * 1.3 + m.ph) * 0.3 * dt;
+      } else if (mode === 'fall') {
+        m.y -= m.sp * dt * 1.25;
+        if (m.y < yMin) { m.y = yMax; m.x = (Math.random() - 0.5) * 2 * area; m.z = (Math.random() - 0.5) * 2 * area; }
+        m.x += (Math.sin(t * 0.8 + m.ph) * 0.6 + 0.45) * dt;
+        if (m.x > area) m.x = -area;
+      } else if (mode === 'drift') {
+        m.x += m.sp * dt * 0.95;
+        if (m.x > area) m.x = -area;
+        m.y += Math.sin(t * 1.1 + m.ph) * 0.14 * dt;
+      } else {
+        m.x += Math.cos(t * 0.5 + m.ph) * m.sp * dt * 0.4;
+        m.z += Math.sin(t * 0.4 + m.ph) * m.sp * dt * 0.4;
+        m.y += Math.sin(t * 1.6 + m.ph) * 0.4 * dt;
+        if (m.y < yMin) m.y = yMin; if (m.y > yMax) m.y = yMax;
+      }
+      pos[i * 3] = m.x; pos[i * 3 + 1] = m.y; pos[i * 3 + 2] = m.z;
+    }
+    geo.attributes.position.needsUpdate = true;
+  }
+  return { pts: pts, update: update };
+}
+
+/* ---------- 場景小道具 ---------- */
+function makePine(x, z, h, rng) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0x7a4a21, 0.18 * h, 0.9 * h, 0.18 * h, 0, 0.45 * h, 0);
+  part(g, 'cone', 0x2f8f5b, 1.25 * h, 1.5 * h, 1.25 * h, 0, 1.25 * h, 0);
+  part(g, 'cone', 0x36a069, 0.98 * h, 1.3 * h, 0.98 * h, 0, 1.95 * h, 0);
+  part(g, 'cone', 0x52bf7f, 0.68 * h, 1.1 * h, 0.68 * h, 0, 2.6 * h, 0);
+  g.position.set(x, 0, z); g.rotation.y = rng() * 6.28; return g;
+}
+function makeRoundTree(x, z, h, rng, c1, c2) {
+  const g = new THREE.Group(); c1 = c1 || 0x2f9e57; c2 = c2 || 0x52bf7f;
+  part(g, 'cyl', 0x7a4a21, 0.22 * h, 1.5 * h, 0.22 * h, 0, 0.75 * h, 0);
+  part(g, 'ico', c1, 1.25 * h, 1.05 * h, 1.2 * h, 0, 2.2 * h, 0, 0, rng() * 3, 0);
+  part(g, 'ico', c2, 0.85 * h, 0.75 * h, 0.85 * h, 0.7 * h, 2.7 * h, 0.2 * h, 0, rng() * 3, 0);
+  part(g, 'ico', c1, 0.8 * h, 0.7 * h, 0.8 * h, -0.65 * h, 2.55 * h, -0.2 * h, 0, rng() * 3, 0);
+  part(g, 'ico', c2, 0.7 * h, 0.6 * h, 0.7 * h, 0.1 * h, 3.1 * h, -0.1 * h, 0, rng() * 3, 0);
+  g.position.set(x, 0, z); return g;
+}
+function addTuft(g, x, z, colors, scale) {
+  const t = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const h = (0.55 + (i % 3) * 0.16) * scale;
+    part(t, 'cone', colors[i % colors.length], 0.11 * scale, h, 0.11 * scale, (i - 1.5) * 0.1 * scale, h / 2, (i % 2) * 0.08 * scale, (i - 1.5) * 0.12, 0, (i - 1.5) * 0.24, { shadow: false });
+  }
+  t.position.set(x, 0, z); g.add(t); return t;
+}
+function addRock(g, x, z, s, color) {
+  const m = part(g, 'ico', color || 0x94a3b8, 0.6 * s, 0.42 * s, 0.52 * s, 0, 0.24 * s, 0, 0, x * 1.7, 0, { shadow: false });
+  return m;
+}
+function makeFlowerProp(x, z, color, rng, h) {
+  const g = new THREE.Group(); h = h || 0.55;
+  part(g, 'cyl', 0x3f9a52, 0.035, h, 0.035, 0, h / 2, 0, 0, 0, 0, { shadow: false });
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; part(g, 'ico', color, 0.11, 0.05, 0.14, Math.cos(a) * 0.11, h, Math.sin(a) * 0.11, 0, -a, 0, { shadow: false }); }
+  part(g, 'ico', 0xfde047, 0.075, 0.075, 0.075, 0, h + 0.03, 0, 0, 0, 0, { shadow: false });
+  g.position.set(x, 0, z); return g;
+}
+function makeMushroom(x, z, s) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0xf5ead5, 0.08 * s, 0.3 * s, 0.08 * s, 0, 0.15 * s, 0, 0, 0, 0, { shadow: false });
+  part(g, 'ico', 0xdc4b4b, 0.26 * s, 0.17 * s, 0.26 * s, 0, 0.32 * s, 0, 0, 0, 0, { shadow: false });
+  part(g, 'ico0', 0xffffff, 0.05 * s, 0.03 * s, 0.05 * s, 0.1 * s, 0.42 * s, 0.08 * s, 0, 0, 0, { shadow: false });
+  part(g, 'ico0', 0xffffff, 0.04 * s, 0.03 * s, 0.04 * s, -0.1 * s, 0.41 * s, -0.05 * s, 0, 0, 0, { shadow: false });
+  g.position.set(x, 0, z); return g;
+}
+function makeKelp(x, z, h, rng, colors) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const chains = [];
+  for (let k = 0; k < 3; k++) chains.push(makeBladeChain(g, colors[k % colors.length], 0.26, h * (0.75 + rng() * 0.4), (rng() - 0.5) * 0.7, (rng() - 0.5) * 0.4, (rng() - 0.5) * 0.3));
+  return { g: g, chains: chains };
+}
+function makeCoral(x, z, s, rng, palette) {
+  const g = new THREE.Group(); const col = palette[Math.floor(rng() * palette.length)];
+  part(g, 'ico', col, 0.55 * s, 0.34 * s, 0.5 * s, 0, 0.2 * s, 0, 0, rng() * 3, 0);
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * 6.28 + rng();
+    const h = (0.55 + rng() * 0.55) * s;
+    part(g, 'cyl', col, 0.11 * s, h, 0.11 * s, Math.cos(a) * 0.3 * s, 0.3 * s + h * 0.4, Math.sin(a) * 0.3 * s, (rng() - 0.5) * 0.5, 0, (rng() - 0.5) * 0.5, { shadow: false });
+    dot(g, i % 2 ? 0xfef3c7 : col, 0.16 * s, 0.16 * s, 0.16 * s, Math.cos(a) * 0.48 * s, 0.35 * s + h * 0.8, Math.sin(a) * 0.48 * s, 'ico');
+  }
+  g.position.set(x, 0, z); return g;
+}
+function makeHayBale(x, z, s) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0xeab949, 0.75 * s, 1.15 * s, 0.75 * s, 0, 0.75 * s, 0, 0, 0, Math.PI / 2);
+  part(g, 'cyl', 0xc9932e, 0.77 * s, 0.12 * s, 0.77 * s, 0.3 * s, 0.75 * s, 0, 0, 0, Math.PI / 2, { shadow: false });
+  part(g, 'cyl', 0xc9932e, 0.77 * s, 0.12 * s, 0.77 * s, -0.3 * s, 0.75 * s, 0, 0, 0, Math.PI / 2, { shadow: false });
+  g.position.set(x, 0, z); g.rotation.y = x * 0.7; return g;
+}
+function makeAcacia(x, z, h, rng) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0x7a4a2a, 0.3 * h, 2.8 * h, 0.3 * h, 0, 1.4 * h, 0, 0.06, 0, 0.08);
+  part(g, 'cyl', 0x7a4a2a, 0.16 * h, 1.3 * h, 0.16 * h, 0.55 * h, 2.7 * h, 0, 0, 0, -0.75);
+  part(g, 'cyl', 0x7a4a2a, 0.16 * h, 1.3 * h, 0.16 * h, -0.55 * h, 2.75 * h, 0, 0, 0, 0.75);
+  part(g, 'ico', 0x6b8e3a, 2.9 * h, 0.55 * h, 2.4 * h, 0, 3.35 * h, 0, 0, rng() * 2, 0);
+  part(g, 'ico', 0x86a848, 2.1 * h, 0.48 * h, 1.9 * h, 1.0 * h, 3.55 * h, 0.3 * h, 0, rng(), 0);
+  part(g, 'ico', 0x7b9c40, 1.8 * h, 0.44 * h, 1.6 * h, -0.9 * h, 3.5 * h, -0.2 * h, 0, rng(), 0);
+  g.position.set(x, 0, z); return g;
+}
+function makeIceberg(x, z, s, rng) {
+  const g = new THREE.Group();
+  part(g, 'oct', 0xeaf6ff, 1.5 * s, 2.6 * s, 1.4 * s, 0, 1.5 * s, 0, 0, rng() * 3, 0.12 * (rng() - 0.5));
+  part(g, 'oct', 0xbae6fd, 0.9 * s, 1.5 * s, 0.85 * s, 1.0 * s, 0.9 * s, 0.4 * s, 0, rng() * 3, 0.1);
+  part(g, 'oct', 0xf0f9ff, 0.7 * s, 1.1 * s, 0.7 * s, -0.9 * s, 0.7 * s, -0.3 * s, 0, rng() * 3, 0);
+  g.position.set(x, 0, z); return g;
+}
+function makeSnowPine(x, z, h, rng) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0x6b4a33, 0.18 * h, 0.8 * h, 0.18 * h, 0, 0.4 * h, 0);
+  part(g, 'cone', 0x2f7d62, 1.15 * h, 1.4 * h, 1.15 * h, 0, 1.15 * h, 0);
+  part(g, 'cone', 0xf3f9ff, 1.05 * h, 0.85 * h, 1.05 * h, 0, 1.45 * h, 0, 0, 0, 0, { shadow: false });
+  part(g, 'cone', 0x2f8a6c, 0.88 * h, 1.2 * h, 0.88 * h, 0, 1.9 * h, 0);
+  part(g, 'cone', 0xf3f9ff, 0.78 * h, 0.7 * h, 0.78 * h, 0, 2.15 * h, 0, 0, 0, 0, { shadow: false });
+  part(g, 'cone', 0x3b9a78, 0.6 * h, 1.0 * h, 0.6 * h, 0, 2.6 * h, 0);
+  part(g, 'cone', 0xffffff, 0.42 * h, 0.5 * h, 0.42 * h, 0, 2.95 * h, 0, 0, 0, 0, { shadow: false });
+  g.position.set(x, 0, z); g.rotation.y = rng() * 6; return g;
+}
+function makeBarn(x, z, rot) {
+  const g = new THREE.Group();
+  part(g, 'box', 0xb93a2f, 7, 4.2, 5.5, 0, 2.1, 0);
+  part(g, 'box', 0xf8ead0, 7.15, 0.28, 5.65, 0, 4.22, 0, 0, 0, 0, { shadow: false });
+  part(g, 'cone4', 0x7f1d1d, 5.6, 2.5, 4.5, 0, 5.5, 0, 0, Math.PI / 4, 0);
+  part(g, 'box', 0x7f1d1d, 1.9, 2.6, 0.16, 0, 1.3, 2.8);
+  part(g, 'box', 0xf8ead0, 2.1, 2.2, 0.06, 0, 1.35, 2.9, 0, 0, 0, { shadow: false });
+  part(g, 'box', 0xb93a2f, 1.7, 2.0, 0.16, 0, 1.25, 2.92, 0, 0, 0, { shadow: false });
+  part(g, 'box', 0xfef3c7, 0.9, 0.9, 0.1, -2.2, 3.0, 2.8, 0, 0, 0, { shadow: false });
+  part(g, 'box', 0xfef3c7, 0.9, 0.9, 0.1, 2.2, 3.0, 2.8, 0, 0, 0, { shadow: false });
+  g.position.set(x, 0, z); g.rotation.y = rot; return g;
+}
+function makeSilo(x, z, rot) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0xe2e8f0, 1.9, 7.5, 1.9, 0, 3.75, 0);
+  part(g, 'cyl', 0xcbd5e1, 1.95, 0.35, 1.95, 0, 2.4, 0, 0, 0, 0, { shadow: false });
+  part(g, 'cyl', 0xcbd5e1, 1.95, 0.35, 1.95, 0, 5.0, 0, 0, 0, 0, { shadow: false });
+  part(g, 'cone', 0x94a3b8, 2.2, 1.7, 2.2, 0, 8.35, 0);
+  g.position.set(x, 0, z); g.rotation.y = rot; return g;
+}
+function makeWindmill(x, z, rot) {
+  const g = new THREE.Group();
+  part(g, 'cyl', 0xf1f5f9, 1.0, 6.5, 1.0, 0, 3.25, 0);
+  part(g, 'cone', 0xb91c1c, 1.35, 1.9, 1.35, 0, 7.4, 0);
+  const hub = new THREE.Group(); hub.position.set(0, 6.3, 1.1); g.add(hub);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2;
+    part(hub, 'box', 0xfef3c7, 0.28, 2.6, 0.08, Math.sin(a) * 1.3, Math.cos(a) * 1.3, 0, 0, 0, -a);
+    part(hub, 'box', 0x78350f, 0.09, 2.8, 0.13, Math.sin(a) * 1.35, Math.cos(a) * 1.35, -0.02, 0, 0, -a, { shadow: false });
+  }
+  dot(hub, 0x78350f, 0.28, 0.28, 0.22, 0, 0, 0.1, 'ico');
+  g.position.set(x, 0, z); g.rotation.y = rot;
+  g.userData.hub = hub; return g;
+}
+
+/* ---------- 六個世界 ---------- */
+const WORLD_BUILDERS = {
+  forest: function () {
+    const g = new THREE.Group(), rng = mulberry32(101), eco = ECOSYSTEMS.forest;
+    addGround(g, eco);
+    perimeterPoints(3.4, 1.5, rng).forEach(function (p, i) {
+      g.add(i % 3 === 0 ? makeRoundTree(p[0], p[1], 1.25 + rng() * 0.75, rng) : makePine(p[0], p[1], 1.55 + rng() * 1.05, rng));
+    });
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + rng() * 0.25, r = 64 + rng() * 24, h = 10 + rng() * 13; part(g, 'ico', i % 2 ? 0x5c9f7e : 0x4b8f74, h * 1.25, h * 0.78, h * 1.25, Math.cos(a) * r, h * 0.12, Math.sin(a) * r, 0, rng() * 3, 0, { shadow: false }); }
+    for (let i = 0; i < 84; i++) addTuft(g, (rng() - 0.5) * 56, (rng() - 0.5) * 56, [0x2f9e57, 0x4ec07a, 0x3aa86a], 0.55 + rng() * 0.35);
+    for (let i = 0; i < 16; i++) { const p = scatter(rng, 54); g.add(makeMushroom(p[0], p[1], 0.8 + rng() * 0.5)); }
+    for (let i = 0; i < 12; i++) { const p = scatter(rng, 56); addRock(g, p[0], p[1], 0.7 + rng() * 0.7, 0x8fa3a0); }
+    for (let i = 0; i < 18; i++) { const p = scatter(rng, 54); g.add(makeFlowerProp(p[0], p[1], [0xffffff, 0xfde047, 0xf9a8d4][i % 3], rng, 0.4 + rng() * 0.2)); }
+    const ff = makeParticles({ count: 75, color: 0xfff6a8, size: 0.55, mode: 'float', additive: true, opacity: 0.9, yMin: 1.2, yMax: 8, area: 29, speed: 0.8 });
+    g.add(ff.pts);
+    return { group: g, update: function (t, dt) { ff.update(t, dt); } };
+  },
+
+  ocean: function () {
+    const g = new THREE.Group(), rng = mulberry32(202), eco = ECOSYSTEMS.ocean;
+    addGround(g, eco);
+    const kelpChains = [];
+    const palettes = [[0xfb7185, 0xf472b6, 0xfdba74], [0xa78bfa, 0xc4b5fd, 0xf0abfc], [0xf97316, 0xfbbf24, 0xfb7185], [0x2dd4bf, 0x5eead4, 0x67e8f9]];
+    perimeterPoints(4.2, 1.6, rng).forEach(function (p, i) {
+      const k = makeKelp(p[0], p[1], 2.2 + rng() * 1.8, rng, [0x16a34a, 0x22c55e, 0x34d399, 0x10b981]);
+      g.add(k.g); kelpChains.push.apply(kelpChains, k.chains);
+      if (i % 3 === 1) g.add(makeCoral(p[0] * 0.96 + (rng() - 0.5), p[1] * 0.96 + (rng() - 0.5), 0.9 + rng() * 0.6, rng, palettes[i % 4]));
+    });
+    for (let i = 0; i < 22; i++) { const p = scatter(rng, 56); if (Math.abs(p[0]) > 27 || Math.abs(p[1]) > 27) continue; g.add(makeCoral(p[0], p[1], 0.55 + rng() * 0.45, rng, palettes[i % 4])); }
+    for (let i = 0; i < 14; i++) { const p = scatter(rng, 56); addRock(g, p[0], p[1], 0.6 + rng() * 0.7, 0x7c8f8a); }
+    for (let i = 0; i < 22; i++) { const p = scatter(rng, 54); const k = makeKelp(p[0], p[1], 0.6 + rng() * 0.3, rng, [0x22c55e, 0x34d399]); g.add(k.g); kelpChains.push.apply(kelpChains, k.chains); }
+    // 遠處海山
+    for (let i = 0; i < 20; i++) { const a = i / 20 * 6.28 + rng() * 0.2, r = 60 + rng() * 22, h = 13 + rng() * 14; part(g, 'ico', i % 2 ? 0x1e7a94 : 0x1b6b86, h * 1.45, h * 0.85, h * 1.45, Math.cos(a) * r, h * 0.2, Math.sin(a) * r, 0, rng() * 3, 0, { shadow: false }); }
+    // 光柱
+    const shafts = [];
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(new THREE.ConeGeometry(2.4 + (i % 2) * 0.8, 34, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xbef5ff, transparent: true, opacity: 0.03, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
+      m.position.set(-22 + i * 8.5, 16, -14 + (i % 3) * 11); m.rotation.z = 0.22 * (i % 2 ? 1 : -1); m.renderOrder = 2; g.add(m); shafts.push(m);
+    }
+    const bubbles = makeParticles({ count: 90, color: 0xdff8ff, size: 0.42, mode: 'rise', opacity: 0.75, yMin: 0.4, yMax: 11, area: 29, speed: 1.0 });
+    g.add(bubbles.pts);
+    return {
+      group: g, update: function (t, dt) {
+        bubbles.update(t, dt);
+        for (let c = 0; c < kelpChains.length; c++) {
+          const chain = kelpChains[c];
+          for (let s = 0; s < chain.length; s++) {
+            const seg = chain[s];
+            seg.rotation.z = seg.userData.base + Math.sin(t * 1.35 + c * 0.7 + s * 0.6) * (0.1 + s * 0.05);
+          }
+        }
+        for (let i = 0; i < shafts.length; i++) shafts[i].rotation.x = Math.sin(t * 0.4 + i) * 0.05;
+      }
+    };
+  },
+
+  farm: function () {
+    const g = new THREE.Group(), rng = mulberry32(303), eco = ECOSYSTEMS.farm;
+    addGround(g, eco);
+    // 白色圍欄
+    const postGeo = new THREE.BoxGeometry(0.24, 1.15, 0.24);
+    const posts = new THREE.InstancedMesh(postGeo, getMat(0xf8fafc), 100);
+    const dummy = new THREE.Object3D(); let pi = 0;
+    for (let i = 0; i < 25; i++) {
+      const t = -30 + i * 2.5;
+      [[t, -30.6], [t, 30.6], [-30.6, t], [30.6, t]].forEach(function (p) { dummy.position.set(p[0], 0.575, p[1]); dummy.updateMatrix(); posts.setMatrixAt(pi++, dummy.matrix); });
+    }
+    posts.castShadow = true; g.add(posts);
+    [[0, 0.55, 30.6], [0, 0.95, 30.6], [0, 0.55, -30.6], [0, 0.95, -30.6]].forEach(function (p) { part(g, 'box', 0xf8fafc, 60.4, 0.13, 0.1, p[0], p[1], p[2]); });
+    [[30.6, 0.55, 0], [30.6, 0.95, 0], [-30.6, 0.55, 0], [-30.6, 0.95, 0]].forEach(function (p) { part(g, 'box', 0xf8fafc, 0.1, 0.13, 60.4, p[0], p[1], p[2]); });
+    // 玉米田（圍欄外）
+    perimeterPoints(5.2, 1.2, rng).forEach(function (p) {
+      for (let k = 0; k < 2; k++) {
+        const c = buildCorn({ size: 2.1 + rng() * 0.7, color: 0xfacc15, color2: 0x4d9a3a });
+        c.root.position.set(p[0] + (rng() - 0.5) * 2, 0, p[1] + (rng() - 0.5) * 2); c.root.position.x += (p[0] > 0 ? 1.6 : -1.6); c.root.rotation.y = rng() * 6; g.add(c.root);
+      }
+    });
+    g.add(makeBarn(-37, 22, 0.75));
+    g.add(makeSilo(-31.5, 29.5, 0.4));
+    const mill = makeWindmill(37, -26, -0.55); g.add(mill);
+    [[-26, -26, 1.2], [26, 26, 1.1], [-27, 6, 1.0], [27, -8, 1.15], [12, -27, 1.0], [-12, 27, 1.05]].forEach(function (p) { g.add(makeHayBale(p[0], p[1], p[2])); });
+    for (let i = 0; i < 58; i++) addTuft(g, (rng() - 0.5) * 56, (rng() - 0.5) * 56, [0xd9b45a, 0xeac96d, 0xb9943f], 0.65 + rng() * 0.4);
+    for (let i = 0; i < 14; i++) { const p = scatter(rng, 54); g.add(makeFlowerProp(p[0], p[1], [0xfde047, 0xffffff][i % 2], rng, 0.42 + rng() * 0.2)); }
+    for (let i = 0; i < 10; i++) { const p = scatter(rng, 56); addRock(g, p[0], p[1], 0.55 + rng() * 0.5, 0xb7a58a); }
+    const pollen = makeParticles({ count: 70, color: 0xfff3b0, size: 0.42, mode: 'drift', opacity: 0.8, yMin: 0.8, yMax: 7, area: 29, speed: 1.1 });
+    g.add(pollen.pts);
+    return { group: g, update: function (t, dt) { pollen.update(t, dt); mill.userData.hub.rotation.z = t * 0.9; } };
+  },
+
+  garden: function () {
+    const g = new THREE.Group(), rng = mulberry32(404), eco = ECOSYSTEMS.garden;
+    addGround(g, eco);
+    perimeterPoints(4.4, 1.6, rng).forEach(function (p, i) {
+      if (i % 4 === 2) {
+        for (let k = 0; k < 3; k++) part(g, 'ico', k % 2 ? 0x3f9a57 : 0x57b56f, 1.3, 1.0, 1.2, p[0] + (k - 1) * 0.8, 0.7, p[1], 0, rng() * 3, 0, { shadow: false });
+      } else {
+        g.add(makeRoundTree(p[0], p[1], 1.25 + rng() * 0.7, rng, 0xd8739f, 0xf7a8c8));
+      }
+    });
+    // 大花樹
+    g.add(makeRoundTree(-36, -30, 3.2, rng, 0xec7aa8, 0xffc2dd));
+    // 池塘
+    const pondRim = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 6.8, 0.08, 24), getMat(0xd8efe0));
+    pondRim.position.set(35, 0.03, 33); g.add(pondRim);
+    const pondMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.25, metalness: 0.1, emissive: 0x38bdf8, emissiveIntensity: 0.25 });
+    const pond = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.09, 24), pondMat);
+    pond.position.set(35, 0.07, 33); g.add(pond);
+    const lily = [0xfbcfe8, 0xffffff, 0xf9a8d4];
+    for (let i = 0; i < 5; i++) { const a = rng() * 6.28, r = rng() * 4; part(g, 'ico', 0x4ade80, 0.7, 0.06, 0.7, 35 + Math.cos(a) * r, 0.13, 33 + Math.sin(a) * r, 0, 0, 0, { shadow: false }); part(g, 'ico', lily[i % 3], 0.24, 0.14, 0.24, 35 + Math.cos(a) * r, 0.24, 33 + Math.sin(a) * r, 0, 0, 0, { shadow: false }); }
+    for (let i = 0; i < 46; i++) addTuft(g, (rng() - 0.5) * 56, (rng() - 0.5) * 56, [0x3f9a57, 0x62c27d, 0x4bb06a], 0.5 + rng() * 0.35);
+    const fcols = [0xf472b6, 0xfde047, 0xffffff, 0xfb7185, 0xc4b5fd, 0xfdba74];
+    for (let i = 0; i < 52; i++) { const p = scatter(rng, 56); g.add(makeFlowerProp(p[0], p[1], fcols[i % fcols.length], rng, 0.42 + rng() * 0.32)); }
+    for (let i = 0; i < 12; i++) { const p = scatter(rng, 54); part(g, 'cyl', 0xcbd5e1, 0.7 + rng() * 0.4, 0.06, 0.55 + rng() * 0.3, p[0], 0.03, p[1], 0, rng() * 3, 0, { shadow: false }); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + rng() * 0.2, r = 64 + rng() * 24, h = 9 + rng() * 12; part(g, 'ico', i % 2 ? 0x7fae8b : 0x6fa286, h * 1.25, h * 0.72, h * 1.25, Math.cos(a) * r, h * 0.1, Math.sin(a) * r, 0, rng() * 3, 0, { shadow: false }); }
+    const petals = makeParticles({ count: 85, color: 0xffc2dd, size: 0.55, mode: 'fall', opacity: 0.9, yMin: 0.6, yMax: 10, area: 29, speed: 0.8 });
+    g.add(petals.pts);
+    return { group: g, update: function (t, dt) { petals.update(t, dt); } };
+  },
+
+  savanna: function () {
+    const g = new THREE.Group(), rng = mulberry32(505), eco = ECOSYSTEMS.savanna;
+    addGround(g, eco);
+    perimeterPoints(5.6, 2.2, rng).forEach(function (p, i) {
+      if (i % 3 === 0) g.add(makeAcacia(p[0], p[1], 1.35 + rng() * 0.55, rng));
+      else if (i % 3 === 1) { const s = 0.8 + rng() * 0.7; part(g, 'cone', 0x9a6b3f, 1.1 * s, 2.4 * s, 1.1 * s, p[0], 1.2 * s, p[1]); part(g, 'cone', 0xb07d4b, 0.7 * s, 1.5 * s, 0.7 * s, p[0], 2.6 * s, p[1], 0, 0, 0, { shadow: false }); }
+      else addRock(g, p[0], p[1], 1.0 + rng() * 0.9, 0xa8825a);
+    });
+    // 遠處台地
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * 6.28 + rng() * 0.3, r = 68 + rng() * 24, h = 14 + rng() * 16, w = 12 + rng() * 10;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      part(g, 'cyl6', i % 2 ? 0xb96a3a : 0xa65d34, w, h, w, x, h / 2, z, 0, rng() * 2, 0, { shadow: false });
+      part(g, 'cyl6', 0xd08a55, w * 0.92, 1.2, w * 0.92, x, h + 0.6, z, 0, rng() * 2, 0, { shadow: false });
+    }
+    for (let i = 0; i < 70; i++) addTuft(g, (rng() - 0.5) * 56, (rng() - 0.5) * 56, [0xc59a3e, 0xe2b955, 0xa97f2f], 0.6 + rng() * 0.45);
+    for (let i = 0; i < 14; i++) { const p = scatter(rng, 56); addRock(g, p[0], p[1], 0.55 + rng() * 0.6, 0xb08a60); }
+    for (let i = 0; i < 7; i++) { const p = scatter(rng, 54); addRock(g, p[0], p[1], 0.9 + rng() * 0.6, 0x9c7a55); }
+    const dust = makeParticles({ count: 80, color: 0xffe1a0, size: 0.5, mode: 'drift', additive: true, opacity: 0.8, yMin: 0.8, yMax: 8, area: 29, speed: 1.5 });
+    g.add(dust.pts);
+    return { group: g, update: function (t, dt) { dust.update(t, dt); } };
+  },
+
+  polar: function () {
+    const g = new THREE.Group(), rng = mulberry32(606), eco = ECOSYSTEMS.polar;
+    addGround(g, eco);
+    perimeterPoints(4.6, 2.0, rng).forEach(function (p, i) {
+      if (i % 3 === 0) g.add(makeIceberg(p[0], p[1], 1.1 + rng() * 0.75, rng));
+      else if (i % 3 === 1) g.add(makeSnowPine(p[0], p[1], 1.5 + rng() * 0.9, rng));
+      else {
+        const s = 0.8 + rng() * 0.5;
+        part(g, 'oct', 0x7dd3fc, 0.32 * s, 1.2 * s, 0.32 * s, p[0], 0.85 * s, p[1], 0, rng() * 3, 0.2, { emissive: 0x38bdf8, ei: 0.4, shadow: false });
+        part(g, 'oct', 0xbae6fd, 0.24 * s, 0.8 * s, 0.24 * s, p[0] + 0.5, 0.55 * s, p[1], 0, rng() * 3, -0.3, { shadow: false });
+        part(g, 'ico', 0xffffff, 0.5 * s, 0.18 * s, 0.5 * s, p[0], 0.08, p[1], 0, 0, 0, { shadow: false });
+      }
+    });
+    // 冰屋
+    const ig = new THREE.Group();
+    part(ig, 'ico', 0xf3f9ff, 5.0, 3.7, 5.0, 0, 0.5, 0);
+    part(ig, 'box', 0xe3f0fb, 2.2, 2.1, 3.6, 0, 1.05, 4.4);
+    part(ig, 'box', 0x334155, 1.5, 1.6, 0.2, 0, 0.85, 6.2, 0, 0, 0, { shadow: false });
+    part(ig, 'box', 0xbae6fd, 5.6, 0.14, 0.6, 0, 2.0, 3.9, 0, 0, 0, { shadow: false });
+    ig.position.set(-36, 0, -34); ig.rotation.y = 0.55; g.add(ig);
+    // 遠處雪山
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * 6.28 + rng() * 0.25, r = 64 + rng() * 26, h = 16 + rng() * 20, w = 13 + rng() * 9;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      part(g, 'cone', i % 2 ? 0xdbeafe : 0xeaf4ff, w, h, w, x, h / 2, z, 0, rng() * 3, 0, { shadow: false });
+      part(g, 'cone', 0xffffff, w * 0.5, h * 0.42, w * 0.5, x, h * 0.8, z, 0, rng() * 3, 0, { shadow: false });
+    }
+    // 浮冰
+    for (let i = 0; i < 22; i++) {
+      const p = scatter(rng, 56);
+      const r = 0.9 + rng() * 1.5;
+      part(g, 'cyl6', i % 2 ? 0xd8efff : 0xc7e7fb, r, 0.07, r * (0.7 + rng() * 0.5), p[0], 0.035, p[1], 0, rng() * 3, 0, { shadow: false });
+    }
+    for (let i = 0; i < 12; i++) { const p = scatter(rng, 56); addRock(g, p[0], p[1], 0.6 + rng() * 0.7, 0xb6d4ec); }
+    const snow = makeParticles({ count: 140, color: 0xffffff, size: 0.5, mode: 'fall', opacity: 0.92, yMin: 0.5, yMax: 14, area: 29, speed: 1.8 });
+    g.add(snow.pts);
+    return { group: g, update: function (t, dt) { snow.update(t, dt); } };
+  }
+};
+
+const _worlds = {};
+let _activeWorld = null;
+function getWorld(key) {
+  if (!_worlds[key]) { _worlds[key] = WORLD_BUILDERS[key](); scene.add(_worlds[key].group); }
+  return _worlds[key];
+}
+function activateWorld(key) {
+  const eco = ECOSYSTEMS[key];
+  if (_activeWorld && _activeWorld !== _worlds[key]) _worlds[_activeWorldKey].group.visible = false;
+  const w = getWorld(key);
+  w.group.visible = true; _activeWorld = w; _activeWorldKey = key;
+  const s = eco.sky;
+  skyUniforms.topColor.value.setHex(s.top); skyUniforms.horizonColor.value.setHex(s.horizon); skyUniforms.bottomColor.value.setHex(s.bottom);
+  skyUniforms.sunDir.value.set(s.sunDir[0], s.sunDir[1], s.sunDir[2]).normalize();
+  skyUniforms.sunColor.value.setHex(s.sunColor); skyUniforms.sunStrength.value = s.sunStrength;
+  hemiLight.color.setHex(s.hemiSky); hemiLight.groundColor.setHex(s.hemiGround); hemiLight.intensity = s.hemiInt;
+  sunLight.color.setHex(s.dirColor); sunLight.intensity = s.dirInt;
+  scene.fog.color.setHex(s.fog);
+  applyFogScale();
+  renderer.setClearColor(s.fog, 1);
+}
+let _activeWorldKey = 'forest';
+function applyFogScale() {
+  if (!currentEco) return;
+  const s = currentEco.sky;
+  scene.fog.near = s.fogNear * camScale;
+  scene.fog.far = s.fogFar * camScale;
+}
+
+/* ============================================================
+   6. 遊戲狀態與回合流程
+   ============================================================ */
+let currentEcoKey = 'forest', currentEco = ECOSYSTEMS.forest;
+let playerRoleKey = 'rabbit', playerRole = ECOSYSTEMS.forest.byId.rabbit;
+let selectedEcoKey = 'forest', selectedRoleKey = 'rabbit';
+let entities = [], player = null;
+let score = 0, timeLeft = ROUND_SECONDS, lives = 3, isPlaying = false, roundTime = 0, lastSecond = ROUND_SECONDS;
+let isInvincible = false, invincibleTimer = 0, cameraShake = 0;
+let keys = { w: false, a: false, s: false, d: false };
+let joystickVector = { x: 0, y: 0 };
+let roundRid = '', submitted = false, DEV_MODE = false;
+let firstRoundDone = false, toastTimer = null;
+let hintTimer = null;
+
+const SPAWN_COUNTS = [22, 8, 4, 3, 2, 1, 1];
+const CHASE_RANGE = 12;
+const FLEE_RANGE = 8.5;
+
+function init3D() {
+  try {
+    const container = $('game-canvas');
+    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.NeutralToneMapping != null ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    container.appendChild(renderer.domElement);
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 700);
+    camera.position.set(0, 18, 22);
+    camera.lookAt(0, 0, 0);
+
+    skyUniforms = {
+      topColor: { value: new THREE.Color(0x4f9fe6) }, horizonColor: { value: new THREE.Color(0xe9f8e6) }, bottomColor: { value: new THREE.Color(0x8fc792) },
+      sunDir: { value: new THREE.Vector3(0.35, 0.55, -0.75) }, sunColor: { value: new THREE.Color(0xfff2cc) }, sunStrength: { value: 0.75 }
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: [
+        'varying vec3 vDir;',
+        'uniform vec3 topColor; uniform vec3 horizonColor; uniform vec3 bottomColor; uniform vec3 sunDir; uniform vec3 sunColor; uniform float sunStrength;',
+        'void main(){',
+        '  vec3 d = normalize(vDir);',
+        '  float h = d.y;',
+        '  vec3 c = mix(horizonColor, topColor, smoothstep(0.0, 0.55, h));',
+        '  c = mix(bottomColor, c, smoothstep(-0.4, 0.02, h));',
+        '  float s = max(dot(d, normalize(sunDir)), 0.0);',
+        '  c += sunColor * (pow(s, 140.0) * 1.3 + pow(s, 9.0) * 0.2) * sunStrength;',
+        '  gl_FragColor = vec4(c, 1.0);',
+        '  #include <colorspace_fragment>',
+        '}'
+      ].join('\n')
+    });
+    skyDome = new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), skyMat);
+    skyDome.renderOrder = -10; skyDome.frustumCulled = false;
+    scene.add(skyDome);
+
+    hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.4);
+    scene.add(hemiLight);
+    sunLight = new THREE.DirectionalLight(0xffffff, 2.6);
+    sunLight.position.set(24, 42, 18);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    const sc = sunLight.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 120;
+    sunLight.shadow.bias = -0.0006; sunLight.shadow.normalBias = 0.045;
+    scene.add(sunLight); scene.add(sunLight.target);
+
+    scene.fog = new THREE.Fog(0xd6efd9, 58, 150);
+
+    setupKeyboardControls();
+    setupDynamicFloatingJoystick();
+    window.addEventListener('resize', onWindowResize);
+    updateCamScale();
+    clock = new THREE.Clock();
+    animate();
+  } catch (err) {
+    console.error('3D Init Error:', err);
+    const m = $('entryMsg'); if (m) m.textContent = '3D 畫面初始化失敗：請使用支援 WebGL 的瀏覽器。';
+  }
+}
+
+function updateCamScale() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  camScale = Math.max(1, 0.92 / Math.max(aspect, 0.3));
+  if (scene && scene.fog && currentEco) applyFogScale();
+}
+function onWindowResize() {
+  if (!camera || !renderer) return;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  updateCamScale();
+}
+
+/* ---------- 建立／移除實體 ---------- */
+function randomSpawnPos() {
+  for (let i = 0; i < 6; i++) {
+    const x = (Math.random() - 0.5) * (MAP_SIZE - 10), z = (Math.random() - 0.5) * (MAP_SIZE - 10);
+    if (Math.hypot(x, z) > 8) return [x, z];
+  }
+  return [12, 12];
+}
+function makeEntity(type, x, z) {
+  const built = MODEL_BUILDERS[type.model](type);
+  const root = built.root;
+  root.position.set(x, 0, z);
+  const ent = {
+    type: type, root: root, anim: built.anim, x: x, z: z, vx: 0, vz: 0,
+    facing: Math.random() * Math.PI * 2, phase: Math.random() * 10,
+    changeTimer: Math.random() * 1.8, moving: false
+  };
+  root.rotation.y = ent.facing;
+  scene.add(root);
+  return ent;
+}
+function spawnEntity(type, ent) {
+  const p = randomSpawnPos();
+  if (ent) {
+    ent.x = p[0]; ent.z = p[1]; ent.vx = 0; ent.vz = 0; ent.changeTimer = Math.random() * 1.5;
+    ent.root.position.set(ent.x, 0, ent.z);
+    scene.add(ent.root);
+  } else {
+    ent = makeEntity(type, p[0], p[1]);
+    ent.x = p[0]; ent.z = p[1];
+    entities.push(ent);
+  }
+  return ent;
+}
+function removeEntity(ent) { scene.remove(ent.root); }
+
+function launchGame() {
+  if (!scene || !renderer) return;
+  activateWorld(currentEcoKey);
+
+  // HUD
+  $('hud-eco-tag').textContent = currentEco.name;
+  $('player-avatar').textContent = playerRole.emoji;
+  $('player-role-title').textContent = playerRole.name + '（' + playerRole.roleText + '）';
+  $('player-mission').textContent = missionOf(playerRole, currentEco);
+
+  // 清理舊實體
+  entities.forEach(function (e) { scene.remove(e.root); });
+  entities = [];
+  if (player) { scene.remove(player.root); player = null; }
+
+  player = makeEntity(playerRole, 0, 0);
+  player.facing = 0; player.root.rotation.y = 0;
+
+  const counts = SPAWN_COUNTS;
+  for (let i = 0; i < counts[0]; i++) spawnEntity(currentEco.producer);
+  currentEco.roles.forEach(function (r) { const n = counts[r.tier] != null ? counts[r.tier] : 1; for (let i = 0; i < n; i++) spawnEntity(r); });
+
+  score = 0; roundTime = 0; timeLeft = ROUND_SECONDS; lastSecond = ROUND_SECONDS;
+  lives = (playerRole.predators.length === 0) ? 1 : 3;
+  isInvincible = false; invincibleTimer = 0; cameraShake = 0;
+  $('score').textContent = '0'; $('timer').textContent = String(ROUND_SECONDS);
+  updateLivesDisplay();
+  $('damage-overlay').classList.remove('active');
+  $('damage-banner').classList.remove('show');
+  $('round-toast').classList.remove('show');
+  $('hud-hint').classList.remove('fade');
+
+  // 每局一條 rid：用於後端防重複提交（同局重試唔會寫兩次）
+  roundRid = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  submitted = false;
+
+  // 相機重設
+  updateCamScale();
+  camera.position.set(0, 15 * camScale, 26 * camScale);
+  camTarget.set(0, 1.0, -6); camera.lookAt(camTarget);
+
+  $('game-modal').style.display = 'none';
+  $('entry-screen').style.display = 'none';
+  $('hud').classList.add('on');
+  isPlaying = true;
+  playSound('start');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(function () { $('hud-hint').classList.add('fade'); }, 6000);
+}
+
+function updateLivesDisplay() {
+  const el = $('hearts'); if (!el) return;
+  el.textContent = playerRole.predators.length === 0 ? '👑 頂級肉食動物' : '❤️'.repeat(Math.max(0, lives));
+}
+function popScore(n) {
+  const el = $('score-pop'); if (!el) return;
+  el.textContent = '+' + n;
+  el.classList.remove('go');
+  void el.offsetWidth;
+  el.classList.add('go');
+}
+function triggerDamageAlert() {
+  playSound('hit');
+  const ov = $('damage-overlay'), bn = $('damage-banner');
+  ov.classList.add('active');
+  setTimeout(function () { ov.classList.remove('active'); }, 450);
+  bn.classList.add('show');
+  setTimeout(function () { bn.classList.remove('show'); }, 1200);
+  cameraShake = 0.75;
+  isInvincible = true;
+  invincibleTimer = 1.5;
+}
+
+function finishSubmit(cls, num) {
+  submitted = true;
+  $('resCls').disabled = true; $('resNum').disabled = true;
+  const btn = $('submit-score-btn'); btn.disabled = true; btn.textContent = '✅ 已提交';
+  const status = $('submit-status');
+  status.textContent = '✅ 成績已提交：' + cls + ' ' + num + '號' + (DEV_MODE ? '（測試模式，唔會寫入真實紀錄）' : '');
+  status.className = 'ok';
+  $('submit-retry-btn').classList.add('hidden');
+}
+
+async function submitRound() {
+  if (submitted) return;
+  const cls = $('resCls').value, num = $('resNum').value;
+  const status = $('submit-status'), retryBtn = $('submit-retry-btn'), btn = $('submit-score-btn');
+  if (!cls || !num) {
+    status.textContent = '請先揀班別同號數，再按「提交成績」。'; status.className = 'err';
+    return;
+  }
+  retryBtn.classList.add('hidden');
+  btn.disabled = true;
+  status.textContent = '提交中…'; status.className = 'wait';
+  if (DEV_MODE) { finishSubmit(cls, num); return; }
+  const outcome = (lives <= 0) ? '被食' : '生存';
+  try {
+    const res = await api('submit', { cls: cls, num: num, rid: roundRid, score: score, eco: currentEco.name, role: playerRole.name, outcome: outcome });
+    if (!res.ok) throw new Error(res.error || '提交失敗');
+    finishSubmit(cls, num);
+  } catch (err) {
+    btn.disabled = false;
+    status.textContent = '⚠️ 提交失敗：' + err.message + '（可重試，同一局唔會重複記錄）'; status.className = 'err';
+    retryBtn.classList.remove('hidden');
+  }
+}
+
+function endGame(isTimeout) {
+  if (!isPlaying) return;
+  isPlaying = false;
+  const joy = $('dynamic-joystick'); if (joy) joy.style.display = 'none';
+  joystickVector = { x: 0, y: 0 };
+  keys = { w: false, a: false, s: false, d: false };
+  $('hud').classList.remove('on');
+
+  const died = (lives <= 0);
+  if (died) {
+    playSound('hit');
+    $('result-emoji').textContent = '💀';
+    $('result-title').textContent = '你被天敵吃掉了！';
+    $('modal-subtitle').textContent = '在【' + currentEco.name + '】扮演【' + playerRole.name + '】，下次記得避開天敵喔！';
+  } else {
+    playSound('win');
+    $('result-emoji').textContent = '🏆';
+    $('result-title').textContent = '成功生存 60 秒！';
+    $('modal-subtitle').textContent = '恭喜！在【' + currentEco.name + '】扮演【' + playerRole.name + '】順利維持了大自然平衡！';
+  }
+  $('final-score').textContent = String(score);
+  // 完局後才輸入班別／號數：重設提交區
+  $('resCls').value = ''; $('resNum').value = '';
+  $('resCls').disabled = false; $('resNum').disabled = false;
+  const sbtn = $('submit-score-btn'); sbtn.disabled = false; sbtn.textContent = '📤 提交成績';
+  $('submit-status').textContent = ''; $('submit-status').className = '';
+  $('submit-retry-btn').classList.add('hidden');
+  firstRoundDone = true; // 第一關已完成，之後可以自選生態圈同動物
+  openModal('result');
+}
+
+/* ============================================================
+   7. 動畫更新
+   ============================================================ */
+const camTarget = new THREE.Vector3(0, 1.0, -6);
+
+function animateEntity(ent, t, dt) {
+  const a = ent.anim, s = ent.type.size, ph = ent.phase, moving = ent.moving;
+  if (!a) return;
+  switch (a.kind) {
+    case 'plant':
+      a.rig.rotation.z = Math.sin(t * 1.6 + ph) * 0.075;
+      a.rig.rotation.x = Math.sin(t * 1.2 + ph) * 0.04;
+      break;
+    case 'seaweed':
+      for (let ci = 0; ci < a.chains.length; ci++) {
+        const chain = a.chains[ci];
+        for (let si = 0; si < chain.length; si++) {
+          const seg = chain[si];
+          seg.rotation.z = seg.userData.base + Math.sin(t * 1.5 + ph + ci * 1.3 + si * 0.6) * (0.12 + si * 0.06);
+        }
+      }
+      break;
+    case 'quad': {
+      const sp = moving ? 9 : 2.2, sw = moving ? 0.62 : 0, ang = t * sp + ph;
+      a.legs[0].rotation.x = Math.sin(ang) * sw; a.legs[1].rotation.x = -Math.sin(ang) * sw;
+      a.legs[2].rotation.x = -Math.sin(ang) * sw; a.legs[3].rotation.x = Math.sin(ang) * sw;
+      a.rig.position.y = moving ? Math.abs(Math.sin(ang)) * 0.07 * s : Math.sin(t * 2 + ph) * 0.015 * s;
+      a.tail.rotation.y = Math.sin(t * (moving ? 7 : 3) + ph) * 0.38;
+      a.head.rotation.x = Math.sin(t * 3 + ph) * 0.05;
+      break;
+    }
+    case 'hop': {
+      const sp = moving ? 13 : 5.5, ang = t * sp + ph, hop = Math.abs(Math.sin(ang));
+      a.rig.position.y = hop * (moving ? 0.5 : 0.15) * s;
+      for (let i = 0; i < a.legs.length; i++) a.legs[i].rotation.x = Math.sin(ang + (i % 2 ? Math.PI : 0)) * 0.5;
+      a.rig.rotation.x = Math.sin(ang * 2) * 0.06;
+      a.tail.rotation.y = Math.sin(t * 5 + ph) * 0.3;
+      break;
+    }
+    case 'seal': {
+      const ang = t * (moving ? 4.5 : 2.2) + ph;
+      a.rig.position.y = Math.abs(Math.sin(ang)) * (moving ? 0.17 : 0.05) * s;
+      a.rig.rotation.z = Math.sin(ang * 0.5) * 0.08;
+      a.tail.rotation.y = Math.sin(t * 7 + ph) * 0.6;
+      a.head.rotation.y = Math.sin(t * 1.5 + ph) * 0.15;
+      break;
+    }
+    case 'frog': {
+      const sp = moving ? 9 : 3, ang = t * sp + ph, hop = Math.abs(Math.sin(ang));
+      a.rig.position.y = hop * (moving ? 0.42 : 0.07) * s;
+      for (let i = 0; i < a.legs.length; i++) a.legs[i].rotation.x = Math.sin(ang + (i ? Math.PI : 0)) * 0.35;
+      break;
+    }
+    case 'snake': {
+      for (let i = 0; i < a.segs.length; i++) {
+        const seg = a.segs[i];
+        seg.position.x = Math.sin(t * 5 + ph - i * 0.9) * 0.17 * s * (0.4 + i * 0.22);
+        if (i === 0 && seg.userData.tongue) seg.userData.tongue.scale.z = 0.25 + (Math.sin(t * 9 + ph) > 0.55 ? 1 : 0.25);
+      }
+      a.rig.position.x = Math.sin(t * 2.2 + ph) * 0.08 * s;
+      break;
+    }
+    case 'shrimp': {
+      a.rig.position.y = Math.sin(t * 4 + ph) * 0.08 * s;
+      a.rig.rotation.z = Math.sin(t * 4 + ph) * 0.07;
+      a.rig.rotation.x = Math.sin(t * 2 + ph) * 0.06;
+      a.tail.rotation.x = Math.sin(t * 7 + ph) * 0.3;
+      break;
+    }
+    case 'squid': {
+      a.rig.position.y = Math.sin(t * 2.5 + ph) * 0.13 * s;
+      a.rig.rotation.x = Math.sin(t * 2 + ph) * 0.05;
+      for (let i = 0; i < a.arms.length; i++) a.arms[i].rotation.x = Math.sin(t * 3.2 + ph + i * 0.5) * 0.22;
+      break;
+    }
+    case 'fish': {
+      a.tail.rotation.y = Math.sin(t * (a.big ? 6.5 : 9) + ph) * 0.68;
+      a.rig.position.y = Math.sin(t * 3 + ph) * 0.09 * s;
+      a.rig.rotation.z = Math.sin(t * (a.big ? 6.5 : 9) + ph) * 0.05;
+      a.rig.rotation.x = Math.sin(t * 2.2 + ph) * 0.04;
+      break;
+    }
+    case 'bird': {
+      const flap = Math.sin(t * 9 + ph) * 0.55;
+      a.wings[0].rotation.z = -(0.14 + flap); a.wings[1].rotation.z = 0.14 + flap;
+      a.rig.position.y = Math.abs(Math.sin(t * 3 + ph)) * 0.28 * s;
+      a.rig.rotation.x = Math.sin(t * 3 + ph) * 0.05;
+      break;
+    }
+    case 'owl': {
+      const flap = Math.sin(t * 5.5 + ph) * 0.3;
+      a.wings[0].rotation.z = -(0.5 + flap); a.wings[1].rotation.z = 0.5 + flap;
+      a.rig.position.y = Math.abs(Math.sin(t * 2.2 + ph)) * 0.2 * s;
+      a.rig.rotation.x = Math.sin(t * 2.2 + ph) * 0.04;
+      if (a.head) a.head.rotation.y = Math.sin(t * 1.1 + ph) * 0.35;
+      break;
+    }
+    case 'cicada': {
+      a.rig.position.y = Math.sin(t * 3 + ph) * 0.04 * s;
+      const fl = Math.sin(t * 44 + ph) * 0.13;
+      a.wings[0].rotation.z = -0.24 - fl; a.wings[1].rotation.z = 0.24 + fl;
+      break;
+    }
+    case 'mantis': {
+      a.rig.rotation.z = Math.sin(t * 2 + ph) * 0.05;
+      a.rig.position.y = Math.sin(t * 2.6 + ph) * 0.04 * s;
+      for (let i = 0; i < a.arms.length; i++) a.arms[i].rotation.x = Math.sin(t * 3 + ph * 2 + i * 1.6) * 0.14;
+      break;
+    }
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  if (scene && camera) {
+    skyDome.position.set(camera.position.x, 0, camera.position.z);
+    if (_activeWorld) _activeWorld.update(t, dt);
+  }
+  if (!scene || !renderer || !camera) return;
+
+  if (isPlaying && player) {
+    roundTime += dt;
+    const sec = Math.max(0, Math.ceil(ROUND_SECONDS - roundTime));
+    if (sec !== lastSecond) { lastSecond = sec; $('timer').textContent = String(sec); }
+    if (roundTime >= ROUND_SECONDS) { endGame(true); }
+  }
+
+  if (isPlaying && player) {
+    // ---- 玩家移動（delta-time，速度與螢幕刷新率無關）----
+    let moveX = 0, moveZ = 0;
+    if (keys.w) moveZ -= 1; if (keys.s) moveZ += 1; if (keys.a) moveX -= 1; if (keys.d) moveX += 1;
+    if (joystickVector.x !== 0 || joystickVector.y !== 0) { moveX = joystickVector.x; moveZ = joystickVector.y; }
+    const mlen = Math.hypot(moveX, moveZ);
+    if (mlen > 0.08) {
+      moveX /= mlen; moveZ /= mlen;
+      const sp = playerRole.speed * Math.min(1, mlen * 1.15);
+      player.x = clamp(player.x + moveX * sp * dt, -LIMIT, LIMIT);
+      player.z = clamp(player.z + moveZ * sp * dt, -LIMIT, LIMIT);
+      player.facing = lerpAngle(player.facing, Math.atan2(moveX, moveZ), 1 - Math.exp(-12 * dt));
+      player.moving = true;
+    } else { player.moving = false; }
+
+    if (isInvincible) {
+      invincibleTimer -= dt;
+      player.root.visible = (Math.floor(invincibleTimer * 10) % 2 === 0);
+      if (invincibleTimer <= 0) { isInvincible = false; player.root.visible = true; }
+    } else { player.root.visible = true; }
+
+    // ---- 相機跟隨 ----
+    let shakeX = 0, shakeZ = 0;
+    if (cameraShake > 0) {
+      shakeX = (Math.random() - 0.5) * cameraShake; shakeZ = (Math.random() - 0.5) * cameraShake;
+      cameraShake *= Math.exp(-7 * dt);
+      if (cameraShake < 0.02) cameraShake = 0;
+    }
+    const k = 1 - Math.exp(-7 * dt);
+    camera.position.x += (player.x + shakeX - camera.position.x) * k;
+    camera.position.y += (15 * camScale - camera.position.y) * k;
+    camera.position.z += (player.z + 26 * camScale + shakeZ - camera.position.z) * k;
+    camTarget.x += (player.x - camTarget.x) * k;
+    camTarget.y += (1.0 - camTarget.y) * k;
+    camTarget.z += (player.z - 6 - camTarget.z) * k;
+    camera.lookAt(camTarget);
+
+    // ---- 實體 AI 與碰撞 ----
+    const pPredators = playerRole.predators, pPrey = playerRole.prey;
+    for (let i = entities.length - 1; i >= 0; i--) {
+      const ent = entities[i], type = ent.type;
+      if (type.tier > 0) {
+        const isPred = pPredators.indexOf(type.id) >= 0;
+        const isPrey = !isPred && pPrey.indexOf(type.id) >= 0;
+        let mode = 'wander', dx = 0, dz = 0, d = 999;
+        if (isPred) {
+          // 天敵：靠近玩家就追過嚟攻擊
+          dx = player.x - ent.x; dz = player.z - ent.z; d = Math.hypot(dx, dz);
+          if (d < CHASE_RANGE) mode = 'chase';
+        } else if (isPrey) {
+          // 獵物：玩家靠近就慢慢掉頭逃避（速度快過隨機漫步，但慢過玩家）
+          dx = ent.x - player.x; dz = ent.z - player.z; d = Math.hypot(dx, dz);
+          if (d < FLEE_RANGE) mode = 'flee';
+        }
+        if (mode === 'wander') {
+          if (ent.mode && ent.mode !== 'wander') ent.changeTimer = 0; // 追擊／逃走結束，即刻改回隨機漫步
+          ent.changeTimer -= dt;
+          if (ent.changeTimer <= 0) {
+            const a = Math.random() * Math.PI * 2, w = (1.6 + Math.random() * 2.2);
+            ent.vx = Math.sin(a) * w; ent.vz = Math.cos(a) * w;
+            ent.changeTimer = 1.1 + Math.random() * 2.2;
+          }
+        } else if (mode === 'chase' && d > 0.001) {
+          const cs = 10.2 + type.tier * 0.3;
+          const k = Math.min(1, dt * 3.2);
+          ent.vx += (dx / d * cs - ent.vx) * k;
+          ent.vz += (dz / d * cs - ent.vz) * k;
+        } else if (mode === 'flee' && d > 0.001) {
+          const fs = 4.0 + type.size * 1.4; // 約 4.9–6.4 單位/秒，明顯慢過玩家（12.5–14）
+          const k = Math.min(1, dt * 3.0);
+          ent.vx += (dx / d * fs - ent.vx) * k;
+          ent.vz += (dz / d * fs - ent.vz) * k;
+        }
+        ent.mode = mode;
+        ent.x += ent.vx * dt; ent.z += ent.vz * dt;
+        if (ent.x < -LIMIT || ent.x > LIMIT) { ent.vx = -ent.vx; ent.x = clamp(ent.x, -LIMIT, LIMIT); }
+        if (ent.z < -LIMIT || ent.z > LIMIT) { ent.vz = -ent.vz; ent.z = clamp(ent.z, -LIMIT, LIMIT); }
+        ent.moving = (Math.abs(ent.vx) + Math.abs(ent.vz)) > 0.5;
+        if (ent.moving) ent.facing = lerpAngle(ent.facing, Math.atan2(ent.vx, ent.vz), 1 - Math.exp(-8 * dt));
+      } else { ent.moving = false; }
+
+      const dist = Math.hypot(player.x - ent.x, player.z - ent.z);
+      const hitDist = 0.95 * (playerRole.size + type.size);
+
+      if (dist < hitDist && pPrey.indexOf(type.id) >= 0) {
+        playSound('eat');
+        score = Math.min(MAX_SCORE, score + type.points);
+        $('score').textContent = String(score);
+        popScore(type.points);
+        removeEntity(ent); entities.splice(i, 1);
+        spawnEntity(type, ent); entities.push(ent);
+        continue;
+      } else if (dist < hitDist && pPredators.indexOf(type.id) >= 0 && !isInvincible) {
+        lives--;
+        updateLivesDisplay();
+        triggerDamageAlert();
+        const inv = 1 / Math.max(dist, 0.001);
+        player.x = clamp(player.x + (player.x - ent.x) * inv * 4.2, -LIMIT, LIMIT);
+        player.z = clamp(player.z + (player.z - ent.z) * inv * 4.2, -LIMIT, LIMIT);
+        if (lives <= 0) { endGame(false); break; }
+      }
+    }
+  }
+
+  // ---- 更新所有模型位置、面向與動畫 ----
+  if (player) {
+    player.root.position.set(player.x, 0, player.z);
+    player.root.rotation.y = player.facing;
+    const pa = player.anim;
+    animateEntity(player, t, dt);
+  }
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    e.root.position.set(e.x, 0, e.z);
+    e.root.rotation.y = e.facing;
+    animateEntity(e, t, dt);
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* ============================================================
+   8. 輸入：鍵盤 + 全螢幕動態懸浮搖桿
+   ============================================================ */
+function setupKeyboardControls() {
+  window.addEventListener('keydown', function (e) {
+    const k = e.key;
+    if (k === 'w' || k === 'W' || k === 'ArrowUp') { keys.w = true; if (isPlaying) e.preventDefault(); }
+    if (k === 's' || k === 'S' || k === 'ArrowDown') { keys.s = true; if (isPlaying) e.preventDefault(); }
+    if (k === 'a' || k === 'A' || k === 'ArrowLeft') { keys.a = true; if (isPlaying) e.preventDefault(); }
+    if (k === 'd' || k === 'D' || k === 'ArrowRight') { keys.d = true; if (isPlaying) e.preventDefault(); }
+  });
+  window.addEventListener('keyup', function (e) {
+    const k = e.key;
+    if (k === 'w' || k === 'W' || k === 'ArrowUp') keys.w = false;
+    if (k === 's' || k === 'S' || k === 'ArrowDown') keys.s = false;
+    if (k === 'a' || k === 'A' || k === 'ArrowLeft') keys.a = false;
+    if (k === 'd' || k === 'D' || k === 'ArrowRight') keys.d = false;
+  });
+  window.addEventListener('blur', function () { keys = { w: false, a: false, s: false, d: false }; });
+}
+function setupDynamicFloatingJoystick() {
+  const joy = $('dynamic-joystick'), knob = $('joystick-knob');
+  const maxRadius = 46;
+  let activePointerId = null, startX = 0, startY = 0;
+  window.addEventListener('pointerdown', function (e) {
+    if (!isPlaying) return;
+    if (e.target.closest && e.target.closest('#game-modal, button, select, a, input')) return;
+    if (activePointerId !== null) return;
+    activePointerId = e.pointerId; startX = e.clientX; startY = e.clientY;
+    joy.style.left = startX + 'px'; joy.style.top = startY + 'px';
+    joy.style.display = 'block'; knob.style.transform = 'translate(0px, 0px)';
+    joystickVector = { x: 0, y: 0 };
+    if (e.target && e.target.setPointerCapture) { try { e.target.setPointerCapture(e.pointerId); } catch (err) {} }
+  }, { passive: true });
+  window.addEventListener('pointermove', function (e) {
+    if (!isPlaying || e.pointerId !== activePointerId) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    const dist = Math.hypot(dx, dy), angle = Math.atan2(dy, dx);
+    const cd = Math.min(maxRadius, dist), kx = Math.cos(angle) * cd, ky = Math.sin(angle) * cd;
+    knob.style.transform = 'translate(' + kx.toFixed(1) + 'px, ' + ky.toFixed(1) + 'px)';
+    joystickVector.x = kx / maxRadius; joystickVector.y = ky / maxRadius;
+  }, { passive: true });
+  const end = function (e) {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
+    joy.style.display = 'none'; knob.style.transform = 'translate(0px, 0px)';
+    joystickVector = { x: 0, y: 0 };
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+/* ============================================================
+   9. 選角：第一關隨機生態圈＋隨機角色；之後才可自選
+   ============================================================ */
+function openSelect() {
+  buildEcoTabs();
+  selectEcosystem(selectedEcoKey);
+  openModal('select');
+}
+
+function showRoundToast(text) {
+  const el = $('round-toast'); if (!el) return;
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3000);
+}
+
+function launchRandomRound() {
+  const ecoKey = ECO_KEYS[Math.floor(Math.random() * ECO_KEYS.length)];
+  const eco = ECOSYSTEMS[ecoKey];
+  const r = eco.roles[Math.floor(Math.random() * eco.roles.length)];
+  selectedEcoKey = ecoKey; selectedRoleKey = r.id;
+  currentEcoKey = ecoKey; currentEco = eco;
+  playerRoleKey = r.id; playerRole = r;
+  launchGame();
+  showRoundToast('🎲 第一關：隨機挑戰！\n🌍 ' + eco.name + '　·　' + r.emoji + ' ' + r.name + '\n完成今關後，下一關就可以自己揀生態圈同動物');
+}
+
+function startNextRound() {
+  if (!firstRoundDone) launchRandomRound();
+  else openSelect();
+}
+
+function buildEcoTabs() {
+  const wrap = $('eco-tabs'); wrap.innerHTML = '';
+  ECO_KEYS.forEach(function (key) {
+    const eco = ECOSYSTEMS[key];
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'tab-' + key;
+    btn.className = 'eco-tab' + (key === selectedEcoKey ? ' active' : '');
+    btn.innerHTML = '<span class="tab-emoji">' + eco.tab.split(' ')[0] + '</span>' + esc(eco.tab.split(' ').slice(1).join(' ')) + (eco.isNew ? '<span class="new-dot">NEW</span>' : '');
+    btn.addEventListener('click', function () { playSound('start'); selectEcosystem(key); });
+    wrap.appendChild(btn);
+  });
+}
+
+function selectEcosystem(ecoKey) {
+  if (!ECOSYSTEMS[ecoKey]) ecoKey = 'forest';
+  selectedEcoKey = ecoKey;
+  const eco = ECOSYSTEMS[ecoKey];
+  document.querySelectorAll('#eco-tabs .eco-tab').forEach(function (b) { b.classList.remove('active'); });
+  const active = $('tab-' + ecoKey); if (active) active.classList.add('active');
+
+  // 食物鏈
+  const chain = $('eco-chain-display');
+  const parts = [eco.producer].concat(eco.roles);
+  chain.innerHTML = parts.map(function (r, i) {
+    return '<span class="chain-item' + (i === parts.length - 1 ? ' top' : '') + '"><b>' + r.emoji + '</b>' + esc(r.name) + '</span>' + (i < parts.length - 1 ? '<span class="chain-arrow">➜</span>' : '');
+  }).join('');
+
+  // 角色卡
+  const grid = $('role-selection-grid'); grid.innerHTML = '';
+  const stillExists = eco.roles.some(function (r) { return r.id === selectedRoleKey; });
+  if (!stillExists) selectedRoleKey = eco.roles[0].id;
+
+  function paintCards() {
+    grid.querySelectorAll('.role-choice-card').forEach(function (c) { c.classList.toggle('selected', c.dataset.role === selectedRoleKey); });
+  }
+  eco.roles.forEach(function (r) {
+    const card = document.createElement('div');
+    card.className = 'role-choice-card' + (r.id === selectedRoleKey ? ' selected' : '');
+    card.id = 'role-card-' + r.id; card.dataset.role = r.id;
+    card.innerHTML =
+      '<div class="role-emoji">' + r.emoji + '</div>' +
+      '<div class="role-name">' + esc(r.name) + '</div>' +
+      '<div class="role-badge">' + esc(r.roleText) + '</div>' +
+      '<div class="role-tier">' + '★'.repeat(r.tier) + '☆'.repeat(eco.roles.length - r.tier) + '　第' + (r.tier + 1) + '層</div>' +
+      '<div class="role-prey">吃：' + r.prey.map(function (id) { return eco.byId[id].emoji + eco.byId[id].name; }).join('、') + '</div>';
+    card.addEventListener('click', function () { chooseRole(r.id); });
+    grid.appendChild(card);
+  });
+}
+
+function chooseRole(roleId) {
+  selectedRoleKey = roleId;
+  document.querySelectorAll('#role-selection-grid .role-choice-card').forEach(function (c) { c.classList.toggle('selected', c.dataset.role === roleId); });
+}
+
+function openModal(mode) {
+  const modal = $('game-modal'), isResult = (mode === 'result');
+  $('custom-select-view').style.display = isResult ? 'none' : 'block';
+  $('result-view').style.display = isResult ? 'block' : 'none';
+  $('modal-close-btn').style.display = isResult ? 'none' : '';
+  modal.style.display = 'flex';
+}
+
+function handleMainAction() {
+  try {
+    currentEcoKey = selectedEcoKey;
+    currentEco = ECOSYSTEMS[currentEcoKey];
+    playerRoleKey = selectedRoleKey;
+    playerRole = currentEco.byId[playerRoleKey];
+    if (!playerRole || playerRole.tier === 0) { playerRoleKey = currentEco.roles[0].id; playerRole = currentEco.roles[0]; }
+    launchGame();
+  } catch (err) { console.error('Launch Game Error:', err); }
+}
+
+/* ============================================================
+   10. 返回報到
+   ============================================================ */
+function showEntry() {
+  $('game-modal').style.display = 'none';
+  $('hud').classList.remove('on');
+  $('entry-screen').style.display = 'flex';
+}
+
+/* ============================================================
+   11. 事件綁定與啟動
+   ============================================================ */
+$('startBtn').addEventListener('click', function () {
+  $('entryMsg').textContent = '';
+  $('entry-screen').style.display = 'none';
+  startNextRound();
+});
+$('howBtn').addEventListener('click', function () { $('how-modal').style.display = 'flex'; });
+$('how-close-btn').addEventListener('click', function () { $('how-modal').style.display = 'none'; });
+$('how-ok-btn').addEventListener('click', function () { $('how-modal').style.display = 'none'; });
+$('how-modal').addEventListener('click', function (e) { if (e.target === $('how-modal')) $('how-modal').style.display = 'none'; });
+$('main-action-btn').addEventListener('click', handleMainAction);
+$('modal-close-btn').addEventListener('click', showEntry);
+$('submit-score-btn').addEventListener('click', submitRound);
+$('submit-retry-btn').addEventListener('click', submitRound);
+$('again-btn').addEventListener('click', openSelect);
+$('result-home-btn').addEventListener('click', showEntry);
+
+// 號數下拉選單：1–32
+(function fillNumbers() {
+  const sel = $('resNum');
+  for (let i = 1; i <= 32; i++) {
+    const o = document.createElement('option');
+    o.value = String(i); o.textContent = i + '號';
+    sel.appendChild(o);
+  }
+})();
+
+// 模組 script 為 defer，DOM 已就緒，直接啟動（唔使等後端，亦唔會喺開局前傳任何資料）
+init3D();
+buildEcoTabs();
+selectEcosystem('forest');
+
+// 對外相容（若舊頁面用 inline onclick）
+window.selectEcosystem = selectEcosystem;
+window.handleMainAction = handleMainAction;
+
+/* 測試用：?dev=1 時提供直接開局（唔會寫入真實後端） */
+if (IS_DEV) {
+  DEV_MODE = true;
+  window.__dev = {
+    start: function (ecoKey, roleId) {
+      firstRoundDone = true;
+      selectedEcoKey = ecoKey; selectedRoleKey = roleId;
+      currentEcoKey = ecoKey; currentEco = ECOSYSTEMS[ecoKey];
+      playerRoleKey = roleId; playerRole = currentEco.byId[roleId];
+      launchGame();
+    },
+    stop: function () { isPlaying = false; $('hud').classList.remove('on'); },
+    state: function () { return { score: score, timeLeft: timeLeft, lives: lives, isPlaying: isPlaying, entities: entities.length, eco: currentEcoKey, role: playerRole.id, cam: camera.position.toArray(), player: player ? [player.x, player.z] : null }; },
+    setPos: function (x, z) { if (player) { player.x = x; player.z = z; } },
+    setTime: function (rt) { roundTime = rt; },
+    end: function () { if (isPlaying) endGame(true); },
+    worlds: function () { return Object.keys(_worlds); },
+    modal: function (ecoKey) {
+      $('entry-screen').style.display = 'none';
+      selectedEcoKey = ecoKey || 'forest';
+      buildEcoTabs(); selectEcosystem(selectedEcoKey); openModal('select');
+    },
+    prey: function () {
+      let best = null, bd = 1e9;
+      entities.forEach(function (e) {
+        if (playerRole.prey.indexOf(e.type.id) >= 0) { const d = Math.hypot(e.x - player.x, e.z - player.z); if (d < bd) { bd = d; best = e; } }
+      });
+      return best ? { x: best.x, z: best.z, id: best.type.id, points: best.type.points } : null;
+    },
+    pred: function () {
+      let best = null, bd = 1e9;
+      entities.forEach(function (e) {
+        if (playerRole.predators.indexOf(e.type.id) >= 0) { const d = Math.hypot(e.x - player.x, e.z - player.z); if (d < bd) { bd = d; best = e; } }
+      });
+      return best ? { x: best.x, z: best.z, id: best.type.id } : null;
+    },
+    info: function () { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }; },
+    near: function () {
+      let best = null, bd = 1e9;
+      entities.forEach(function (e) { if (playerRole.prey.indexOf(e.type.id) >= 0) { const d = Math.hypot(e.x - player.x, e.z - player.z); if (d < bd) { bd = d; best = e; } } });
+      return best ? { id: best.type.id, dist: bd, x: best.x, z: best.z, rx: best.x - player.x, rz: best.z - player.z, vx: best.vx, vz: best.vz, speed: Math.hypot(best.vx, best.vz), mode: best.mode || 'wander' } : null;
+    },
+    nearPred: function () {
+      let best = null, bd = 1e9;
+      entities.forEach(function (e) { if (playerRole.predators.indexOf(e.type.id) >= 0) { const d = Math.hypot(e.x - player.x, e.z - player.z); if (d < bd) { bd = d; best = e; } } });
+      return best ? { id: best.type.id, dist: bd, x: best.x, z: best.z, rx: best.x - player.x, rz: best.z - player.z, vx: best.vx, vz: best.vz, speed: Math.hypot(best.vx, best.vz), mode: best.mode || 'wander' } : null;
+    }
+  };
+}
+</script>
+</body>
+</html>
